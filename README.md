@@ -15,7 +15,7 @@ Tugas ini saya kerjakan sekaligus sebagai bagian dari plugin After Effects yang 
 | 2 | Clone repository LLM with RAG | Struktur mengikuti `Modul-6-LLM+Agno`, satu skrip untuk tiap tutorial (lihat tabel isi proyek) |
 | 3 | Buat `.env` dan isi API key Groq | `.env` berisi `GROQ_API_KEY` dan tidak ikut repositori; contoh isiannya ada di `.env.example` |
 | 4 | Bandingkan hasil generatif tanpa dan dengan RAG pada model yang sama | `4_evaluasi_perbandingan.py` menjalankan 9 pertanyaan pada `qwen/qwen3.8-27b` (Groq) |
-| 5 | Catat hasil dengan format Template Laporan | Laporan `.docx` berisi tabel 4 kolom sesuai template (ringkasannya ada di bawah) |
+| 5 | Catat hasil dengan format Template Laporan | `Laporan_Tugas_6_RAG_Sandy_Fauzi_Amrulloh_140310240054.pdf`: dua tabel 4 kolom sesuai template, satu untuk tiap model, beserta gambar hasil masking |
 | 6 | Lampirkan repository atau ZIP | Repositori ini dan berkas ZIP pengumpulan |
 | + | Fitur tambahan dengan algoritma yang dijelaskan runut | Hybrid retrieval, routing per paper, guardrail, Layering Rule Advisor, dan uji pada plugin After Effects |
 
@@ -30,7 +30,7 @@ Tugas ini saya kerjakan sekaligus sebagai bagian dari plugin After Effects yang 
 | `rag_engine.py` | (tambahan) | Mesin RAG yang dipakai keempat skrip di atas |
 | `data/` | `Dummy.csv` | PDF kompendium, peta halaman per dokumen, dan 30 potongan catatan teknis kurasi |
 | `hasil/` | – | Hasil evaluasi (JSON) dan gambar perbandingan |
-| `Laporan_Tugas_6_RAG_Sandy_Fauzi_Amrulloh_140310240054.docx` | Template Laporan | Laporan dengan tabel 4 kolom sesuai template, beserta gambar hasil |
+| `Laporan_Tugas_6_RAG_Sandy_Fauzi_Amrulloh_140310240054.pdf` | Template Laporan | Laporan A4 berisi tabel 4 kolom untuk Qwen3.8:27B dan Qwen3.5:9B, beserta gambar hasil masking |
 
 Folder `_artefak/` berisi skrip pembangkit (penggabung PDF, uji visual, pembuat laporan) beserta file hasilnya. Folder ini masuk `.gitignore` karena bukan inti tugas, dan sebagian skripnya bergantung pada pipeline plugin yang tidak ada di repositori ini.
 
