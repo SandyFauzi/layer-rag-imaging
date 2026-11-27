@@ -1,6 +1,6 @@
-# Rahasia dan konfigurasi lokal
-.env
-.env.*
+# Rahasia dan konfigurasi lokal (sementara diaktifkan ikut push untuk sinkronisasi 2 perangkat)
+# .env
+# .env.*
 !.env.example
 
 # Virtual environment
