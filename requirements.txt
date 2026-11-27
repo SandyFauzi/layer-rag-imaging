@@ -1,0 +1,12 @@
+agno>=3.0,<4.0
+groq
+ollama
+python-dotenv
+lancedb
+sentence-transformers
+torch>=2.6
+pypdf
+scikit-learn
+numpy
+opencv-python
+pillow

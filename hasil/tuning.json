@@ -1,0 +1,23 @@
+{
+  "retrieval": {
+    "Awal (versi Gemini): tanpa routing, top-4": 0.667,
+    "Tuning: routing per paper + maks 3 chunk/halaman + padanan 'bagian tubuh' + top-6": 1.0
+  },
+  "visual": {
+    "Sebelum tuning (rencana tanpa RAG)": {"psnr": 33.14, "ssim": 0.99, "severe": 17304},
+    "Sebelum tuning (rencana dengan RAG)": {"psnr": 35.96, "ssim": 0.9962, "severe": 8622},
+    "Sesudah tuning (rencana tanpa RAG)": {"psnr": 59.03, "ssim": 0.9989, "severe": 0},
+    "Sesudah tuning (rencana dengan RAG)": {"psnr": 58.96, "ssim": 0.9989, "severe": 0}
+  },
+  "analisis": [
+    "Skor fakta naik dari 0,292 (tanpa RAG) ke 0,914 (dengan RAG). Kenaikan terbesar ada pada pertanyaan dokumen 8 (Q1, Q2, Q6, Q7) karena isinya hasil audit dan eksperimen saya sendiri, sehingga model tanpa RAG memang tidak mungkin tahu. Perbandingan yang lebih adil ada di pertanyaan paper publik: Q3 0,6 ke 1,0, Q4 0,0 ke 1,0, Q8 0,4 ke 0,8, sedangkan Q5 (LaMa) sama 0,8 karena paper ini sudah dikenal model.",
+    "Tanpa RAG model mengarang isi paper, contohnya Q4 menjelaskan PrismLayers sebagai dataset prosedural tanpa menyebut 200K/20K, LayerFLUX, maupun ART+. Dengan RAG, jawaban menyebut angka dan nama model yang tercantum di halaman 25-27.",
+    "Q9 (di luar domain) ditolak guardrail tanpa memanggil LLM. Model Groq tanpa RAG juga menolak dengan jujur, jadi untuk model ini guardrail lebih berperan menghemat panggilan daripada mencegah halusinasi.",
+    "Skor fakta dihitung otomatis dengan pencocokan pola, sehingga bisa meleset jika jawaban memakai format angka atau istilah lain; jawaban penting sudah saya periksa manual.",
+    "Pada uji visual, kedua kondisi memakai observasi gambar dan prompt kebijakan yang sama; pembedanya hanya konteks RAG. Hasilnya model 27B tanpa RAG juga menyalakan validasi mata, clipping iris, dan underlap. Efek RAG terlihat pada struktur layer: mode conservative sesuai aturan halaman 157, badan dan pakaian 2 layer utuh (tanpa RAG 4 fragmen), dan helai rambut terkecil 16.703 px (tanpa RAG 10.205 px).",
+    "PSNR komposit sesudah tuning hampir sama di kedua kondisi karena perbaikannya ada di pipeline, bukan di keputusan LLM. Uji visual baru memakai satu gambar, jadi belum bisa digeneralisasi ke semua gaya ilustrasi."
+  ],
+  "kesimpulan": [
+    "RAG membuat LLM yang sama menjawab dengan fakta dari dokumen, terutama untuk pengetahuan yang tidak ada di data latih model. Tuning retrieval (routing per paper dan seleksi chunk) membuat semua halaman sumber Q1-Q8 terambil, dan tuning separasi (penguncian piksel terlihat) membuat tumpukan layer kembali sama dengan gambar asli tanpa artefak garis sambungan."
+  ]
+}

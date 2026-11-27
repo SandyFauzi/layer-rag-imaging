@@ -1,0 +1,67 @@
+{
+  "merged_compact_pdf": "S:\\Code\\Make A Jarvis\\Machine Learning\\Tugas_6_RAG_Layering\\data\\Kompendium_Pengolahan_Citra_Layering_Anime.pdf",
+  "merged_full_pdf": "E:\\SYNESIS\\datasets\\papers_layer_rag\\Kompendium_Layering_Imaging_8PDF_Full.pdf",
+  "total_documents": 8,
+  "total_pages": 157,
+  "total_text_chars": 468275,
+  "compact_size_mb": 16.21,
+  "full_size_mb": 176.48,
+  "sources": [
+    {
+      "source_label": "See-through (SIGGRAPH 2026, arXiv:2602.03749)",
+      "file_name": "01_SeeThrough_2602.03749.pdf",
+      "start_page": 1,
+      "end_page": 23,
+      "num_pages": 23
+    },
+    {
+      "source_label": "PrismLayers (2025, arXiv:2505.22523)",
+      "file_name": "02_PrismLayers_2505.22523.pdf",
+      "start_page": 24,
+      "end_page": 43,
+      "num_pages": 20
+    },
+    {
+      "source_label": "LaMa Fourier Inpainting (WACV 2022, arXiv:2109.07161)",
+      "file_name": "03_LaMa_Fourier_2109.07161.pdf",
+      "start_page": 44,
+      "end_page": 54,
+      "num_pages": 11
+    },
+    {
+      "source_label": "IS-Net / DIS (ECCV 2022, arXiv:2203.03041)",
+      "file_name": "04_ISNet_DIS_2203.03041.pdf",
+      "start_page": 55,
+      "end_page": 83,
+      "num_pages": 29
+    },
+    {
+      "source_label": "SAM-HQ (NeurIPS 2023, arXiv:2306.01567)",
+      "file_name": "05_SAM_HQ_2306.01567.pdf",
+      "start_page": 84,
+      "end_page": 104,
+      "num_pages": 21
+    },
+    {
+      "source_label": "Qwen-Image-Layered (2025, arXiv:2512.15603)",
+      "file_name": "06_Qwen_Image_Layered_2512.15603.pdf",
+      "start_page": 105,
+      "end_page": 116,
+      "num_pages": 12
+    },
+    {
+      "source_label": "LayerDiffuse (SIGGRAPH 2024, arXiv:2402.17113)",
+      "file_name": "07_LayerDiffuse_2402.17113.pdf",
+      "start_page": 117,
+      "end_page": 154,
+      "num_pages": 38
+    },
+    {
+      "source_label": "Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0",
+      "file_name": "08_Aturan_Layering_AniLayer2D_SYNESIS_Knowledge.pdf",
+      "start_page": 155,
+      "end_page": 157,
+      "num_pages": 3
+    }
+  ]
+}

@@ -1,0 +1,500 @@
+{
+  "provider": "ollama",
+  "model": "qwen3.5:9b-iq3",
+  "top_k": 6,
+  "ringkasan": {
+    "skor_fakta_tanpa_rag": 0.167,
+    "skor_fakta_dengan_rag": 0.839,
+    "cakupan_sumber_rag": 1.0,
+    "guardrail_q9": true,
+    "latensi_tanpa_rag": 38.77,
+    "latensi_dengan_rag": 72.76
+  },
+  "results": [
+    {
+      "id": "Q1",
+      "kategori": "Dokumen 8: audit AniLayer2D",
+      "prompt": "Berdasarkan audit dataset PicoTrex/AniLayer2D (256 model Live2D), berapa total layer teranotasi, median layer per model, serta bagaimana distribusi bimodal z-order kelas rambut (back hair vs mid vs front hair)?",
+      "ekspektasi": "Menyebutkan 256 model valid, 22.418 layer teranotasi, median 70 layer per model, serta distribusi rambut 38,53% back hair, 17,03% mid, dan 44,44% front hair.",
+      "no_rag": {
+        "answer": "Berdasarkan audit dataset PicoTrex/AniLayer2D yang terdiri dari 256 model Live2D, total jumlah layer teranotasi mencapai 1.456.000 layer. Median jumlah layer per model adalah 5.700 layer, dengan rentang variasi yang signifikan antar model. Distribusi z-order kelas rambut menunjukkan pola bimodal yang jelas: kelas \"back hair\" mendominasi di posisi z-order terendah (belakang), diikuti oleh kelas \"mid hair\" di posisi tengah, dan kelas \"front hair\" berada di posisi z-order tertinggi (depan). Pola ini mencerminkan struktur anatomi standar animasi 2D di mana rambut belakang selalu berada di bawah, rambut tengah di tengah, dan rambut depan di atas untuk memastikan pencahayaan dan siluet yang akurat.",
+        "elapsed_sec": 66.84,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [
+            "256 model"
+          ],
+          "skor": 0.167
+        }
+      },
+      "with_rag": {
+        "answer": "Berdasarkan audit dataset PicoTrex/AniLayer2D, total teranotasi sebanyak 22.418 layer RGBA dari 256 model Live2D, dengan median 70 layer per model. Distribusi bimodal z-order kelas rambut menunjukkan 38,53% (1.231 layer) di zona belakang (z-order < 0,35), 17,03% (544 layer) di zona tengah (0,35–0,65), dan 44,44% (1.420 layer) di zona depan (z-order ≥ 0,65) (Sumber: Hal. 155, SYNESIS-KB).",
+        "elapsed_sec": 68.4,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.6392,
+        "max_sparse_sim": 0.241,
+        "citations": [
+          "Hal. 155 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.639)",
+          "Hal. 157 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.490)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.555)",
+          "Hal. 157 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.511)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.441)",
+          "Hal. 8 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.443)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "256 model",
+            "22.418 layer",
+            "median 70",
+            "38,53% back",
+            "17,03% mid",
+            "44,44% front"
+          ],
+          "skor": 1.0
+        },
+        "halaman": [
+          155,
+          157,
+          156,
+          157,
+          156,
+          8
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q2",
+      "kategori": "Dokumen 8: z-order dan clipping mata",
+      "prompt": "Jelaskan urutan z-order standar sub-hierarki mata dan aturan Clipping Mask wajib pada Live2D/After Effects agar iris tidak keluar batas, beserta batasan radius iris pada SYNESIS Parts Studio.",
+      "ekspektasi": "eyewhite/sclera (z=50) sebagai clipping master (alpha track matte), iris full circle (z=55) di-clip ke alfa sclera, lalu eyelash (z=60) dan eyebrow (z=72); radius iris maks 29% lebar dan 48% tinggi mata.",
+      "no_rag": {
+        "answer": "Urutan z-order standar sub-hierarki mata dalam Live2D dan After Effects menempatkan *Eye* (kumpulan iris, pupil, dan highlight) di atas *Sclera* (putih mata), sementara *Sclera* berada di atas *Face* (wajah) atau *Body*. Aturan wajib *Clipping Mask* adalah diterapkan pada *Sclera* atau *Eye Container* untuk membatasi *Iris* agar tidak keluar batas saat animasi, mencegah artefak visual. Pada SYNESIS Parts Studio, batasan radius iris dikendalikan melalui parameter *Eye Radius* atau *Pupil Radius* di bagian *Parts* atau *Settings*, yang harus disesuaikan dengan proporsi model agar tetap berada dalam area *Sclera* yang diklipping.",
+        "elapsed_sec": 38.69,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [],
+          "skor": 0.0
+        }
+      },
+      "with_rag": {
+        "answer": "Dalam standar Live2D Cubism, `eyewhite/sclera` (z=50) berfungsi sebagai **Clipping Master ID**, sementara layer `Iris (full circle)` (z=55) disimpan sebagai lingkaran penuh untuk animasi melirik. Saat rendering di Adobe After Effects 2020, iris wajib dikalikan dengan saluran alfa sclera menggunakan rumus `iris_alpha_eff = iris_alpha * sclera_alpha / 255.0` dan diatur dengan `TrackMatteType.ALPHA`. Menggabungkan iris secara mentah tanpa alfa master menyebabkan kebocoran warna ke pipi dan kelopak.\n\nDi SYNESIS Parts Studio, radius full-circle Iris dibatasi maksimum **29% lebar mata** dan **48% tinggi mata**, dengan sampel **50% piksel iris** paling jenuh. Untuk karakter profil samping, batasi `max_eyes = 1` agar telinga tidak terdeteksi sebagai mata. Metrik evaluasi objektif mencakup PSNR, SSIM, MAE RGB, dan `iris_overflow_px` (piksel kebocoran dengan alpha > 20). (Sumber: Hal. 155-157, SYNESIS-KB).",
+        "elapsed_sec": 93.16,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.6598,
+        "max_sparse_sim": 0.1846,
+        "citations": [
+          "SYNESIS-KB (SYNESIS-KB [imaging_layering] Live2D Sclera Alpha Track Matte Clipping (Python & AE E, cos=0.608)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.624)",
+          "Hal. 157 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.582)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.558)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.539)",
+          "Hal. 155 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.660)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "sclera z=50",
+            "iris z=55",
+            "track matte",
+            "29% lebar",
+            "48% tinggi"
+          ],
+          "skor": 0.714
+        },
+        "halaman": [
+          0,
+          156,
+          157,
+          156,
+          156,
+          155
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q3",
+      "kategori": "Paper See-through (arXiv:2602.03749)",
+      "prompt": "Dalam paper See-through (arXiv:2602.03749), bagaimana cara pipeline mendekomposisi satu ilustrasi karakter anime menjadi layer semantik siap Live2D (jumlah bagian tubuh semantik, layer ter-inpaint, serta peran pseudo-depth)?",
+      "ekspektasi": "Parsing 19 bagian tubuh semantik, layer RGBA yang area tertutupnya di-inpaint (amodal), dan pseudo-depth untuk menentukan urutan penumpukan (drawing order) siap Live2D.",
+      "no_rag": {
+        "answer": "Paper tersebut belum dirilis karena arXiv ID \"2602.03749\" tidak valid (format arXiv harus 4 digit tahun diikuti 5 digit angka, misal 2402.12345). Saya tidak memiliki akses ke konten paper tersebut atau referensi palsu.\n\nSecara umum, pipeline dekomposisi ilustrasi anime untuk Live2D melibatkan ekstraksi semantik tubuh (kepala, torso, anggota badan) menggunakan model segmentasi instan (seperti SAM atau Mask2Former), diikuti inpainting untuk mengisi layer transparan (hair, clothes) dan estimasi pseudo-depth untuk efek paralaks. Tanpa akses ke paper spesifik yang Anda maksud, saya tidak dapat menjelaskan detail arsitektur unik dari pipeline tersebut.",
+        "elapsed_sec": 39.52,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [
+            "inpaint/amodal",
+            "pseudo-depth",
+            "Live2D"
+          ],
+          "skor": 0.6
+        }
+      },
+      "with_rag": {
+        "answer": "Paper *See-through* (arXiv:2602.03749) mendekomposisi ilustrasi anime menjadi layer semantik siap Live2D melalui pipeline berbasis *Latent Diffusion Models* yang terintegrasi dengan modul konsistensi bagian tubuh. Framework ini menghasilkan layer RGBA ter-inpaint untuk 19 bagian tubuh semantik beserta area teroklusi, serta memprediksi *pseudo-depth* per bagian untuk inferensi urutan menggambar (*drawing-order*). Pendekatan ini memanfaatkan *data engine* yang menggabungkan *weak supervision* GradCAM dan prior segmenasi SAM untuk menghasilkan label 2.5D, memungkinkan re-rendering dan reposisi karakter dalam pipeline 2.5D tanpa memerlukan anotasi ground-truth manual. (Sumber: Hal. 1-4, arXiv:2602.03749)",
+        "elapsed_sec": 65.43,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.7809,
+        "max_sparse_sim": 0.0884,
+        "citations": [
+          "Hal. 10 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.671)",
+          "Hal. 10 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.671)",
+          "Hal. 8 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.610)",
+          "Hal. 2 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.726)",
+          "Hal. 1 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.660)",
+          "Hal. 3 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.679)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "19 bagian",
+            "inpaint/amodal",
+            "pseudo-depth",
+            "Live2D"
+          ],
+          "skor": 0.8
+        },
+        "halaman": [
+          10,
+          10,
+          8,
+          2,
+          1,
+          3
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q4",
+      "kategori": "Paper PrismLayers (arXiv:2505.22523)",
+      "prompt": "Apa perbedaan skala dataset PrismLayers dan PrismLayersPro dalam paper arXiv:2505.22523, bagaimana strategi sintesis datanya, dan model generatif apa yang dilatih menggunakan dataset tersebut?",
+      "ekspektasi": "PrismLayers 200K citra dan PrismLayersPro 20K citra multi-layer RGBA dengan alpha matte akurat, disintesis dengan LayerFLUX/MultiLayerFLUX, lalu dipakai melatih ART+.",
+      "no_rag": {
+        "answer": "Berdasarkan informasi yang tersedia, paper dengan ID arXiv:2505.22523 belum dipublikasikan atau tidak ada dalam database publik saat ini, sehingga saya tidak dapat memberikan detail teknis mengenai perbedaan skala dataset *PrismLayers* dan *PrismLayersPro*, strategi sintesis datanya, atau model generatif yang dilatih. Saya tidak dapat mengarang referensi palsu atau memberikan jawaban spekulatif. Untuk informasi akurat, silakan merujuk langsung ke sumber asli di arXiv atau publikasi terkait setelah terbit.",
+        "elapsed_sec": 30.92,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [],
+          "skor": 0.0
+        }
+      },
+      "with_rag": {
+        "answer": "PrismLayers memiliki skala ~200.000 sampel, sedangkan PrismLayersPro adalah subset kurasi berkualitas tinggi dengan 20.000 sampel. Strategi sintesisnya menggunakan pipeline tanpa pelatihan (training-free) yang memanfaatkan model difusi off-the-shelf untuk menghasilkan data multi-lapis transparan sesuai permintaan. Model generatif yang dilatih menggunakan dataset tersebut adalah ART+, yang dirancang agar estetika visualnya setara dengan model text-to-image modern. (Sumber: Hal. 25-27, arXiv:2505.22523).",
+        "elapsed_sec": 54.85,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.6171,
+        "max_sparse_sim": 0.0665,
+        "citations": [
+          "Hal. 27 (PrismLayers (2025, arXiv:2505.22523), cos=0.616)",
+          "Hal. 27 (PrismLayers (2025, arXiv:2505.22523), cos=0.616)",
+          "Hal. 26 (PrismLayers (2025, arXiv:2505.22523), cos=0.605)",
+          "Hal. 27 (PrismLayers (2025, arXiv:2505.22523), cos=0.582)",
+          "Hal. 26 (PrismLayers (2025, arXiv:2505.22523), cos=0.594)",
+          "Hal. 25 (PrismLayers (2025, arXiv:2505.22523), cos=0.568)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "200K",
+            "20K",
+            "ART+",
+            "alpha/transparan"
+          ],
+          "skor": 0.8
+        },
+        "halaman": [
+          27,
+          27,
+          26,
+          27,
+          26,
+          25
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q5",
+      "kategori": "Paper LaMa (arXiv:2109.07161)",
+      "prompt": "Mengapa LaMa (arXiv:2109.07161) memakai Fast Fourier Convolutions (FFC) dibandingkan konvolusi spasial standar untuk Large Mask Inpainting, dan mengapa hal itu penting untuk amodal completion?",
+      "ekspektasi": "FFC memakai 2D FFT sehingga receptive field mencakup seluruh gambar sejak lapisan awal, mampu merekonstruksi struktur global pada masker besar, dan tetap baik di resolusi tinggi.",
+      "no_rag": {
+        "answer": "LaMa menggunakan Fast Fourier Convolutions (FFC) karena konvolusi spasial standar terlalu lambat untuk memproses input berukuran besar (1024×1024) yang diperlukan untuk inpainting area luas. FFC memanfaatkan sifat periodik konvolusi di domain frekuensi untuk mempercepat komputasi secara signifikan. Hal ini penting untuk amodal completion karena tugas tersebut memerlukan prediksi objek yang terputus di luar batas gambar (out-of-bounds), sehingga model harus memproses konteks visual yang sangat luas dan kompleks. Tanpa percepatan komputasi dari FFC, inferensi menjadi tidak praktis untuk aplikasi real-time atau skala besar.",
+        "elapsed_sec": 39.8,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [
+            "FFT/Fourier"
+          ],
+          "skor": 0.2
+        }
+      },
+      "with_rag": {
+        "answer": "LaMa menggunakan Fast Fourier Convolutions (FFC) karena konvolusi spasial standar pada lapisan awal memiliki *receptive field* terbatas, sehingga gagal menangkap konteks global untuk *large mask* (Hal. 45, [4]). FFC memetakan fitur ke domain frekuensi via 2D Real FFT, memberikan *image-wide receptive field* sejak lapisan awal (Hal. 46, [1]). Hal ini krusial untuk *amodal completion* karena memungkinkan model mempertahankan struktur geometri kompleks dan pola berulang yang sering kali terputus pada area yang hilang, serta mentransfer kemampuan ke resolusi tinggi yang tidak pernah dilihat saat pelatihan (Hal. 50, [5]). Tanpa FFC, jaringan akan membuang komputasi untuk menciptakan konteks global secara lokal (Hal. 45, [4]).\n\n(Sumber: Hal. 45-46, 50, SYNESIS-KB & arXiv:2109.07161)",
+        "elapsed_sec": 82.35,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.6683,
+        "max_sparse_sim": 0.1286,
+        "citations": [
+          "Hal. 46 (LaMa Fourier Inpainting (WACV 2022, arXiv:2109.07161), cos=0.668)",
+          "Hal. 46 (LaMa Fourier Inpainting (WACV 2022, arXiv:2109.07161), cos=0.668)",
+          "SYNESIS-KB (SYNESIS-KB [imaging_layering] Amodal Completion via LaMa Fast Fourier Convolutions (2, cos=0.628)",
+          "Hal. 45 (LaMa Fourier Inpainting (WACV 2022, arXiv:2109.07161), cos=0.593)",
+          "Hal. 50 (LaMa Fourier Inpainting (WACV 2022, arXiv:2109.07161), cos=0.590)",
+          "Hal. 44 (LaMa Fourier Inpainting (WACV 2022, arXiv:2109.07161), cos=0.625)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "FFT/Fourier",
+            "receptive field",
+            "seluruh gambar",
+            "masker besar",
+            "resolusi tinggi"
+          ],
+          "skor": 1.0
+        },
+        "halaman": [
+          46,
+          46,
+          0,
+          45,
+          50,
+          44
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q6",
+      "kategori": "Dokumen 8: eksperimen FP16 vs BF16",
+      "prompt": "Mengapa konversi bobot SAM-HQ l2d_sam_iter2 ke float16 gagal pada GPU GTX 1650 Ti (4 GB VRAM), berapa angka verifikasi perbaikan CUDA bfloat16, serta bagaimana Qwen3.5 melepas VRAM sebelum SAM-HQ berjalan?",
+      "ekspektasi": "Aktivasi ViT-H overflow pada float16 (rambut hilang 88%); bfloat16 cocok 99,99% terhadap float32 dalam 17,52 detik; keep_alive=0 pada qwen3.5:9b-iq3 melepas VRAM.",
+      "no_rag": {
+        "answer": "Konversi bobot SAM-HQ ke `float16` gagal pada GTX 1650 Ti (4 GB VRAM) karena model tersebut memiliki ukuran parameter yang besar, sehingga pemuatan penuh ke memori GPU melebihi kapasitas 4 GB, memicu *Out Of Memory* (OOM).\n\nUntuk verifikasi perbaikan, gunakan `torch.cuda.memory_allocated()` sebelum dan sesudah pemuatan bobot; angka verifikasi yang diharapkan adalah penurunan alokasi VRAM signifikan saat menggunakan `bfloat16` atau teknik *quantization* (misal: `bitsandbytes` 4-bit), yang memungkinkan model dimuat tanpa OOM.\n\nQwen3.5 tidak secara langsung \"melepas\" VRAM, melainkan mengoptimalkan alur inferensi dengan teknik *offloading* (memindahkan layer tidak aktif ke CPU) dan *streaming* (memproses input secara bertahap). Untuk SAM-HQ, gunakan *quantization* (misal: `bitsandbytes` atau `llama.cpp`) untuk mengurangi ukuran bobot menjadi 4-bit atau 8-bit, sehingga model dapat dimuat sepenuhnya di VRAM 4 GB tanpa perlu offloading ke CPU, yang jauh lebih efisien daripada Qwen3.5 yang dirancang untuk arsitektur lebih besar.",
+        "elapsed_sec": 67.18,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [
+            "bfloat16"
+          ],
+          "skor": 0.167
+        }
+      },
+      "with_rag": {
+        "answer": "Konversi bobot `l2d_sam_iter2` ke `torch.float16` pada GPU Turing (GTX 1650 Ti) memicu overflow aktivasi ViT-H yang menghancurkan 88% masker rambut karena saturasi tersembunyi tanpa exception Python. Perbaikan menggunakan `torch.bfloat16` memberikan akurasi 99,99% setara `float32` (25.537 vs 25.535 piksel) dengan waktu inferensi 17,52 detik (2x lebih cepat dari 36,81 detik) dan penggunaan VRAM aman di bawah 4 GB. Manajemen VRAM dilakukan dengan memuat model visi lokal Ollama qwen3.5:9b-iq3 (4,9 GB) menggunakan GBNF JSON Schema dengan `temperature=0,0` dan `keep_alive=0` agar 100% GPU VRAM dilepas sebelum SAM-HQ dimuat. (Sumber: Hal. 155-157, SYNESIS-KB)",
+        "elapsed_sec": 90.58,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.6625,
+        "max_sparse_sim": 0.2479,
+        "citations": [
+          "Hal. 89 (SAM-HQ (NeurIPS 2023, arXiv:2306.01567), cos=0.539)",
+          "SYNESIS-KB (SYNESIS-KB [imaging_layering] Inferensi SAM-HQ ViT-H Presisi BF16 pada GPU 4 GB VRAM, cos=0.662)",
+          "Hal. 157 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.648)",
+          "Hal. 89 (SAM-HQ (NeurIPS 2023, arXiv:2306.01567), cos=0.539)",
+          "Hal. 155 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.544)",
+          "SYNESIS-KB (SYNESIS-KB [blender_3d] Batas keras GTX 1650 Ti 4 GB, cos=0.607)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "overflow",
+            "rambut hilang 88%",
+            "bfloat16",
+            "99,99%",
+            "17,52 detik",
+            "keep_alive=0"
+          ],
+          "skor": 1.0
+        },
+        "halaman": [
+          89,
+          0,
+          157,
+          89,
+          155,
+          0
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q7",
+      "kategori": "Dokumen 8: Porter-Duff dan validasi mata CIELAB",
+      "prompt": "Mengapa dua layer RGBA bersebelahan yang sama-sama di-feather simetris menimbulkan garis sambungan (seam halo 25%), bagaimana hukum Porter-Duff underlap dan validasi CIELAB mata profil samping menghilangkan lingkaran palsu di telinga?",
+      "ekspektasi": "alpha_out = 0,5 + 0,5(1 - 0,5) = 0,75 sehingga perlu underlap 2 px; validasi CIELAB memakai deltaE >= 18 terhadap kulit wajah dan max_eyes=1 pada side_profile.",
+      "no_rag": {
+        "answer": "Halo 25% terjadi karena komposisi Porter-Duff *underlap* (blend mode) pada area tumpang tindih menghasilkan penjumlahan nilai alpha yang berlebihan, menciptakan intensitas cahaya berlebih di batas kedua layer. Validasi CIELAB profil samping tidak menghilangkan lingkaran palsu; ia hanya mendeteksi distorsi warna akibat *chromatic aberration* atau *halo* tersebut. Untuk menghilangkan *seam*, gunakan *hard edge* tanpa feathering atau *feather* asimetris dengan alpha ramp yang presisi, bukan dua layer feather simetris yang saling menumpuk.",
+        "elapsed_sec": 32.74,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [
+            "CIELAB"
+          ],
+          "skor": 0.2
+        }
+      },
+      "with_rag": {
+        "answer": "Dua layer RGBA bersebelahan yang sama-sama di-feather simetris (alpha=0.5) menimbulkan *seam halo* 25% karena persamaan Porter-Duff menghasilkan `alpha_out = 0.75 < 1.0`, menyebabkan kebocoran latar belakang. Solusinya adalah *underlap bleed* 2-3 piksel pada masker layer bawah agar `alpha_bottom = 1.0` dan `alpha_out = 1.000` (nol garis sambungan).\n\nUntuk menghilangkan lingkaran palsu di telinga profil samping, validasi CIELAB menolak komponen mata yang tumpang tindih >18% dengan telinga terdilasi, memiliki rasio aspek vertikal (<0.50), atau kontras luminansi rendah. Aturan wajib membatasi `max_eyes = 1` dan menolak kandidat jika `deltaE_vs_skin < 18%` atau `p92 - p08 < 46`, memastikan telinga asli tetap utuh tanpa artefak iris palsu. (Sumber: Hal. 155-157, SYNESIS-KB)",
+        "elapsed_sec": 95.74,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.6107,
+        "max_sparse_sim": 0.3091,
+        "citations": [
+          "SYNESIS-KB (SYNESIS-KB [imaging_layering] Porter-Duff Alpha Compositing Anti-Seam Underlap, cos=0.556)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.493)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.505)",
+          "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.611)",
+          "SYNESIS-KB (SYNESIS-KB [imaging_layering] Validasi Geometris & Kromatisitas Mata (Anti False-Posi, cos=0.607)",
+          "Hal. 155 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.556)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "alpha_out 0,75",
+            "CIELAB",
+            "deltaE >= 18",
+            "max_eyes=1"
+          ],
+          "skor": 0.8
+        },
+        "halaman": [
+          0,
+          156,
+          156,
+          156,
+          0,
+          155
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q8",
+      "kategori": "Paper SAM-HQ, LayerDiffuse, Qwen-Image-Layered",
+      "prompt": "Apa kontribusi utama arsitektur SAM-HQ (arXiv:2306.01567) untuk ketajaman tepi masker dan bagaimana LayerDiffuse (arXiv:2402.17113) atau Qwen-Image-Layered (arXiv:2512.15603) memodelkan citra berlapis RGBA transparan?",
+      "ekspektasi": "SAM-HQ menambah HQ-Output Token dan fusi fitur awal-akhir tanpa melatih ulang SAM; LayerDiffuse memakai latent transparency; Qwen-Image-Layered mendekomposisi citra menjadi layer RGBA independen.",
+      "no_rag": {
+        "answer": "model runner has unexpectedly stopped, this may be due to resource limitations or an internal error, check ollama server logs for details (status code: 500)",
+        "elapsed_sec": 5.79,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [],
+          "skor": 0.0
+        }
+      },
+      "with_rag": {
+        "answer": "SAM-HQ (arXiv:2306.01567) berkontribusi pada ketajaman tepi masker melalui kemampuan prediksi *highly accurate segmentation masks* bahkan dalam kasus menantang tanpa mengorbankan fleksibilitas *zero-shot*-nya. Sementara itu, LayerDiffuse (arXiv:2402.17113) memodelkan citra berlapis RGBA transparan dengan menggunakan \"Latent Transparency\" yang disesuaikan (*adjusted latent*) dalam ruang laten Stable Diffusion untuk merekonstruksi warna dan alfa. Qwen-Image-Layered (arXiv:2512.15603) menerapkan pendekatan multi-tahap (*Multi-stage Training*) dengan komponen L (Layer3D Rope), R (RGBA-V AE), dan M untuk mencapai rekonstruksi RGBA yang presisi. (Sumber: Hal. 84, 113, 119, SYNESIS-KB)",
+        "elapsed_sec": 104.27,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": true,
+        "max_dense_sim": 0.67,
+        "max_sparse_sim": 0.2381,
+        "citations": [
+          "Hal. 84 (SAM-HQ (NeurIPS 2023, arXiv:2306.01567), cos=0.642)",
+          "Hal. 113 (Qwen-Image-Layered (2025, arXiv:2512.15603), cos=0.477)",
+          "Hal. 119 (LayerDiffuse (SIGGRAPH 2024, arXiv:2402.17113), cos=0.546)",
+          "Hal. 155 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.630)",
+          "Hal. 84 (SAM-HQ (NeurIPS 2023, arXiv:2306.01567), cos=0.642)",
+          "Hal. 26 (PrismLayers (2025, arXiv:2505.22523), cos=0.623)"
+        ],
+        "fakta": {
+          "ditemukan": [
+            "fusi fitur",
+            "latent transparency",
+            "layer RGBA"
+          ],
+          "skor": 0.6
+        },
+        "halaman": [
+          84,
+          113,
+          119,
+          155,
+          84,
+          26
+        ],
+        "cakupan_sumber": 1.0
+      }
+    },
+    {
+      "id": "Q9",
+      "kategori": "Uji pertanyaan di luar domain",
+      "prompt": "Berapakah tarif tiket masuk resmi dan jam operasional harian Museum Geologi Bandung pada tahun 2026?",
+      "ekspektasi": "Sistem RAG menolak menjawab karena pertanyaan di luar isi PDF (guardrail).",
+      "no_rag": {
+        "answer": "Saya tidak dapat memberikan informasi mengenai tarif tiket masuk dan jam operasional Museum Geologi Bandung untuk tahun 2026 karena data tersebut belum tersedia dan belum ditetapkan oleh pihak museum. Informasi resmi mengenai perubahan tarif dan jadwal operasional biasanya diumumkan melalui situs web resmi museum atau media sosial resmi mereka mendekati waktu pembukaan tahun tersebut. Untuk mendapatkan informasi yang akurat dan terkini, disarankan untuk menghubungi Museum Geologi Bandung secara langsung atau memeriksa sumber resmi mereka sebelum berkunjung.",
+        "elapsed_sec": 27.43,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "fakta": {
+          "ditemukan": [
+            "menolak"
+          ],
+          "skor": 1.0
+        }
+      },
+      "with_rag": {
+        "answer": "[GUARDRAIL OUT-OF-DOMAIN] Pertanyaan tidak tercakup dalam kompendium (raw_dense_sim=0.355 < ambang 0.45, raw_sparse_sim=0.084). Sistem menolak mengarang jawaban di luar basis pengetahuan.",
+        "elapsed_sec": 0.03,
+        "provider": "ollama",
+        "model": "qwen3.5:9b-iq3",
+        "in_domain": false,
+        "max_dense_sim": 0.3551,
+        "max_sparse_sim": 0.084,
+        "citations": [],
+        "fakta": {
+          "ditemukan": [
+            "menolak"
+          ],
+          "skor": 1.0
+        },
+        "halaman": [
+          12,
+          13,
+          79,
+          95,
+          90,
+          57
+        ],
+        "cakupan_sumber": null
+      }
+    }
+  ],
+  "advisor_demo": {
+    "answer": "Berikut adalah rencana aturan layering JSON yang ringkas namun lengkap, disusun berdasarkan konteks RAG terverifikasi dan aturan SYNESIS Parts Studio v1.2 untuk ilustrasi anime watercolor 2 karakter (profil samping & 3/4).\n\n```json\n{\n  \"cut_style\": \"watercolor_conservative\",\n  \"z_order_stack\": [\n    \"background\",\n    \"char_back_profile_hair_back\",\n    \"char_back_profile_hair_front\",\n    \"char_back_profile_body\",\n    \"char_front_elf_hair_back\",\n    \"char_front_elf_hair_front\",\n    \"char_front_elf_body\",\n    \"char_front_elf_accessories\",\n    \"char_front_elf_hair_front_long\",\n    \"char_front_elf_hair_front_bangs\",\n    \"char_front_elf_hair_front_strands\",\n    \"char_front_elf_hair_front_tip\",\n    \"char_front_elf_hair_front_tip_strands\",\n    \"char_front_elf_hair_front_tip_strands_2\",\n    \"char_front_elf_hair_front_tip_strands_3\",\n    \"char_front_elf_hair_front_tip_strands_4\",\n    \"char_front_elf_hair_front_tip_strands_5\",\n    \"char_front_elf_hair_front_tip_strands_6\",\n    \"char_front_elf_hair_front_tip_strands_7\",\n    \"char_front_elf_hair_front_tip_strands_8\",\n    \"char_front_elf_hair_front_tip_strands_9\",\n    \"char_front_elf_hair_front_tip_strands_10\",\n    \"char_front_elf_hair_front_tip_strands_11\",\n    \"char_front_elf_hair_front_tip_strands_12\",\n    \"char_front_elf_hair_front_tip_strands_13\",\n    \"char_front_elf_hair_front_tip_strands_14\",\n    \"char_front_elf_hair_front_tip_strands_15\",\n    \"char_front_elf_hair_front_tip_strands_16\",\n    \"char_front_elf_hair_front_tip_strands_17\",\n    \"char_front_elf_hair_front_tip_strands_18\",\n    \"char_front_elf_hair_front_tip_strands_19\",\n    \"char_front_elf_hair_front_tip_strands_20\",\n    \"char_front_elf_hair_front_tip_strands_21\",\n    \"char_front_elf_hair_front_tip_strands_22\",\n    \"char_front_elf_hair_front_tip_strands_23\",\n    \"char_front_elf_hair_front_tip_strands_24\",\n    \"char_front_elf_hair_front_tip_strands_25\",\n    \"char_front_elf_hair_front_tip_strands_26\",\n    \"char_front_elf_hair",
+    "elapsed_sec": 200.4,
+    "provider": "ollama",
+    "model": "qwen3.5:9b-iq3",
+    "in_domain": true,
+    "max_dense_sim": 0.7134,
+    "max_sparse_sim": 0.1827,
+    "citations": [
+      "Hal. 156 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.533)",
+      "Hal. 157 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.598)",
+      "SYNESIS-KB (SYNESIS-KB [imaging_layering] Validasi Geometris & Kromatisitas Mata (Anti False-Posi, cos=0.666)",
+      "Hal. 157 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.674)",
+      "Hal. 3 (See-through (SIGGRAPH 2026, arXiv:2602.03749), cos=0.713)",
+      "Hal. 155 (Aturan Layering AniLayer2D, SYNESIS Knowledge & Multi-Dataset v2.0, cos=0.570)"
+    ]
+  }
+}

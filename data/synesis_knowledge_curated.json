@@ -1,0 +1,315 @@
+{
+  "source_kb": "S:\\Code\\Make A Jarvis\\synesis-knowledge\\chunks.jsonl",
+  "kb_total_rows": 4294,
+  "total_curated": 30,
+  "domain_breakdown": {
+    "imaging_layering": 9,
+    "blender_3d": 6,
+    "coding_general": 5,
+    "manim": 4,
+    "video_ffmpeg": 3,
+    "docs_convert": 3
+  },
+  "chunks": [
+    {
+      "kb_id": "img-psnr-ssim-eval",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Evaluasi Objektif Komposit Layering (PSNR, SSIM, MAE)",
+      "note": "JEBAKAN: Menghitung PSNR pada seluruh kanvas termasuk latar kosong akan menggelembungkan skor secara artifisial. Selalu batasi mask evaluasi pada piksel foreground aktual (`fg = ref_rgba[:, :, 3] > 20`).",
+      "code": "import cv2\nimport numpy as np\n\ndef compute_composite_metrics(ref_rgba: np.ndarray, comp_rgba: np.ndarray) -> dict:\n    \"\"\"Hitung PSNR (dB), SSIM, dan MAE pada area foreground karakter (alpha > 20).\"\"\"\n    fg = ref_rgba[:, :, 3] > 20\n    # Komposit keduanya di atas latar putih yang identik agar evaluasi adil pada tepi semi-transparan\n    def _over_white(im):\n        a = im[:, :, 3:4].astype(np.float32) / 255.0\n        return im[:, :, :3].astype(np.float32) * a + 255.0 * (1.0 - a)\n\n    r_rgb = _over_white(ref_rgba)\n    c_rgb = _over_white(comp_rgba)\n\n    diff = r_rgb[fg] - c_rgb[fg]\n    mse = float(np.mean(diff ** 2))\n    mae = float(np.mean(np.abs(diff)))\n    psnr = 99.0 if mse < 1e-8 else float(10.0 * np.log10((255.0 ** 2) / mse))\n\n    # Luminance SSIM pada bounding box foreground\n    ys, xs = np.where(fg)\n    y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1\n    g1 = cv2.cvtColor(r_rgb[y0:y1, x0:x1].astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float64)\n    g2 = cv2.cvtColor(c_rgb[y0:y1, x0:x1].astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float64)\n    c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2\n    mu1 = cv2.GaussianBlur(g1, (11, 11), 1.5)\n# ... (trimmed)",
+      "relevance_score": 116.87
+    },
+    {
+      "kb_id": "img-side-profile-eye-validator",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Validasi Geometris & Kromatisitas Mata (Anti False-Positive Telinga Profil Samping)",
+      "note": "Telinga profil samping memiliki warna CIELAB yang dekat dengan kulit wajah (`deltaE_vs_skin` kecil), kontras luminansi internal rendah, dan rasio aspek cenderung vertikal (`width / height < 0.55`). Mata anime sejati memiliki kontras tajam antara bulu mata gelap dan sklera terang atau iris berwarna (`deltaE_vs_skin >= 20` atau `p92 - p08 >= 50`), tidak tumpang tindih dengan area telinga terdilasi, serta tidak melampaui `max_eyes = 1` pada pose profil samping murni.\n\nJEBAKAN: Jangan mengandalkan selisih kanal `R - B` saja untuk memisahkan kulit vs sklera; pada ilustrasi cat air (watercolor) bert",
+      "code": "import cv2\nimport numpy as np\n\ndef is_genuine_anime_eye(\n    comp_mask: np.ndarray,\n    rgb: np.ndarray,\n    face_skin_lab: np.ndarray,\n    ears_dilated: np.ndarray | None = None,\n) -> tuple[bool, float]:\n    area = int(comp_mask.sum())\n    if area < 20:\n        return False, 0.0\n    if ears_dilated is not None and (comp_mask & ears_dilated).sum() > area * 0.20:\n        return False, 0.0\n\n    ys, xs = np.where(comp_mask)\n    bw = max(1, int(xs.max() - xs.min() + 1))\n    bh = max(1, int(ys.max() - ys.min() + 1))\n    aspect = bw / float(bh)\n    if aspect < 0.50 or aspect > 4.0:\n        return False, 0.0\n\n    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)\n    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)\n    pix_gray = gray[comp_mask]\n    contrast = float(np.percentile(pix_gray, 92) - np.percentile(pix_gray, 8))\n    if contrast < 48.0:\n        return False, 0.0\n\n    pix_lab = lab[comp_mask]\n    delta_e = np.linalg.norm(pix_lab - face_skin_lab[None, :], axis=1)\n    non_skin_ratio = float((delta_e >= 20.0).mean())\n    dark_ink_ratio = float((pix_gray <= 105).mean())\n    if non_skin_ratio < 0.16 or dark_ink_ratio < 0.05:\n        return False, 0.0\n\n    score = float(area) *\n# ... (trimmed)",
+      "relevance_score": 112.79
+    },
+    {
+      "kb_id": "rag-anilayer2d-dataset",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "PyTorch Dataset Loader untuk Multi-Layer Anime (`PicoTrex/AniLayer2D` + Komunitas)",
+      "note": "JEBAKAN: Simpan seluruh dataset mentah dan pra-proses di `E:\\SYNESIS\\datasets\\` dan jangan pernah mengunduh cache HuggingFace ke `C:\\Users\\...\\.cache` agar drive sistem tetap nol byte bocor.",
+      "code": "import json\nfrom pathlib import Path\nimport numpy as np\nfrom PIL import Image\nimport torch\nfrom torch.utils.data import Dataset\n\nclass UnifiedAnimeLayerDataset(Dataset):\n    \"\"\"Dataset PyTorch siap latih hasil gabungan AniLayer2D + dataset segmentasi/matting komunitas.\"\"\"\n    def __init__(self, manifest_path: str, img_size: int = 512):\n        self.root = Path(manifest_path).parent\n        self.records = json.loads(Path(manifest_path).read_text(encoding=\"utf-8\"))[\"samples\"]\n        self.img_size = img_size\n\n    def __len__(self):\n        return len(self.records)\n\n    def __getitem__(self, idx):\n        rec = self.records[idx]\n        img = Image.open(self.root / rec[\"composite_path\"]).convert(\"RGB\").resize((self.img_size, self.img_size), Image.Resampling.BILINEAR)\n        mask = Image.open(self.root / rec[\"mask_path\"]).convert(\"L\").resize((self.img_size, self.img_size), Image.Resampling.NEAREST)\n        x = torch.from_numpy(np.array(img, dtype=np.float32) / 255.0).permute(2, 0, 1)\n        y = torch.from_numpy(np.array(mask, dtype=np.int64))\n        return {\"image\": x, \"mask\": y, \"source\": rec[\"source\"], \"id\": rec[\"sample_id\"]}",
+      "relevance_score": 111.44
+    },
+    {
+      "kb_id": "rag-two-stage-vlm",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Arsitektur 2-Stage Grounded VLM RAG (Anti Context Distraction pada Model 9B Terkuantisasi)",
+      "note": "Menyuntikkan 3.000+ karakter chunk teks RAG bersamaan dengan token citra pada VLM 9B terkuantisasi 3-bit menyebabkan *context distraction*: koordinat wajah runtuh ke nilai generik dan model menyalin contoh artefak dari teks PDF. Memisahkan inferensi menjadi **Stage 1 (Observasi Visual Murni)** → **Hybrid RRF Retrieval berbasis fakta observasi** → **Stage 2 (Sintesis Kebijakan JSON Berbasis Teks + Aturan RAG)** menghilangkan distraksi visual 100% dan menjaga `keep_alive=0` di akhir Stage 2 agar VRAM 4 GB segera bebas untuk SAM-HQ.\n\nJEBAKAN: Jangan meminta VLM menebak kebijakan teknis dan koordi",
+      "code": "# Pola 2-Stage Grounded VLM Layer RAG:\n# Stage 1: Vision-only observation (art_style, framing, pose/profile, face_x/y, has_confetti, has_hat)\n# Stage 2: Retrieve relevant rules from LanceDB + TF-IDF RRF using Stage-1 facts,\n#          then synthesize executable masking policy JSON (aggressiveness, max_eyes_per_char,\n#          clip_iris_to_sclera, underlap_bleed, cut_hair_max_strands, allow_headwear/legwear).\ndef build_rag_query_from_obs(obs: dict) -> str:\n    poses = \", \".join(c.get(\"pose\", \"front\") for c in obs.get(\"characters\", []))\n    return (\n        f\"Aturan layering Live2D dan anti-artefak untuk ilustrasi anime {len(obs.get('characters', []))} karakter \"\n        f\"gaya {obs.get('art_style')} framing {obs.get('framing')} pose {poses}: \"\n        \"Conservative body & outfit, validasi mata profil samping, sclera alpha clipping mask, \"\n        \"Porter-Duff underlap anti-seam, batas Cut Hair\"\n    )",
+      "relevance_score": 109.13
+    },
+    {
+      "kb_id": "img-sclera-clipping-matte",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Live2D Sclera Alpha Track Matte Clipping (Python & AE ES3)",
+      "note": "Dalam standar Live2D Cubism, `eyewhite/sclera` (z=50) adalah **Clipping Master ID**. Layer `Iris (full circle)` (z=55) tetap disimpan dalam bentuk lingkaran penuh untuk animasi melirik (gaze), namun saat rendering/compositing wajib dikalikan dengan saluran alfa sclera (`iris_alpha_eff = iris_alpha * sclera_alpha / 255.0`), dan di Adobe After Effects 2020 diatur memakai `TrackMatteType.ALPHA`.\n\nJEBAKAN: Menggabungkan `Iris (full circle)` secara mentah tanpa mengalikan alfa master `eyewhite` menyebabkan lingkaran warna iris/peach menembus pipi dan kelopak mata, menurunkan PSNR dan merusak tampil",
+      "code": "import numpy as np\nfrom PIL import Image\n\ndef composite_layers_with_clipping(layers: list, width: int, height: int, bg_rgba=(245, 247, 250, 255)) -> np.ndarray:\n    \"\"\"Komposit layer berurutan z_order dengan dukungan penuh Clipping Mask (clip_to Alpha Matte).\"\"\"\n    by_name = {lyr[\"name\"]: lyr[\"rgba\"] for lyr in layers}\n    canvas = Image.new(\"RGBA\", (width, height), bg_rgba)\n    for lyr in sorted(layers, key=lambda x: x[\"z_order\"]):\n        rgba = lyr[\"rgba\"].copy()\n        clip_target = lyr.get(\"clip_to\")\n        if clip_target and clip_target in by_name:\n            master_a = by_name[clip_target][:, :, 3].astype(np.float32) / 255.0\n            rgba[:, :, 3] = np.clip(rgba[:, :, 3].astype(np.float32) * master_a, 0, 255).astype(np.uint8)\n        canvas = Image.alpha_composite(canvas, Image.fromarray(rgba, mode=\"RGBA\"))\n    return np.array(canvas)",
+      "relevance_score": 108.6
+    },
+    {
+      "kb_id": "rag-bilingual-hybrid-rrf",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Hybrid Retrieval (Dense LanceDB + Sparse TF-IDF RRF + Ekspansi Kueri Dwibahasa)",
+      "note": "Kueri dwibahasa sering kehilangan kecocokan leksikal TF-IDF saat pengguna menanyakan \"pemisahan rambut\" sedangkan paper memakai \"hair decomposition / alpha matte\". Ekspansi sinonim teknis terkendali meningkatkan recall baik pada Dense embedding maupun Sparse TF-IDF tanpa merusak guardrail *out-of-domain*.\n\nJEBAKAN: Jangan menambahkan istilah domain secara otomatis pada kueri yang tidak mengandung kata kunci domain (seperti pertanyaan umum di luar topik), karena akan melumpuhkan Cosine Similarity Guardrail *out-of-domain*.",
+      "code": "DOMAIN_SYNONYMS = {\n    \"rambut\": \"hair front_hair back_hair strands\",\n    \"mata\": \"eyes sclera eyewhite iris eyelash eyebrow clipping\",\n    \"telinga\": \"ears side-profile ear\",\n    \"pakaian\": \"clothes topwear outfit body\",\n    \"lubang\": \"amodal inpainting completion occlusion\",\n    \"transparan\": \"alpha matte RGBA transparent layer\",\n    \"kedalaman\": \"z-order drawing_order depth stratification\",\n    \"konvolusi fourier\": \"Fast Fourier Convolutions FFC 2D FFT LaMa\",\n    \"pemisahan latar\": \"dichotomous image segmentation DIS IS-Net cutout\",\n    \"kliping\": \"clipping mask track matte sclera alpha\",\n}\n\ndef expand_query_bilingual(query: str) -> str:\n    q_low = query.lower()\n    extras = [eng for indo, eng in DOMAIN_SYNONYMS.items() if indo in q_low]\n    return query if not extras else f\"{query} ({' '.join(extras)})\"",
+      "relevance_score": 108.2
+    },
+    {
+      "kb_id": "img-lama-2d-fft",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Amodal Completion via LaMa Fast Fourier Convolutions (2D FFT)",
+      "note": "Fast Fourier Convolutions (FFC) memetakan fitur spasial ke domain frekuensi via 2D Real FFT sehingga memperoleh *image-wide receptive field* sejak lapisan awal jaringan. Pada wajah anime, wajib mempertahankan 100% piksel RGB kulit yang terlihat (`visible_skin`) dan hanya menerapkan hasil inpainting pada zona tersembunyi (`face_inpaint_mask`) dengan blending lembut selebar 3 piksel.\n\nJEBAKAN: Jangan menimpa piksel kulit yang sudah terlihat dengan hasil bilateral filter penuh atau output LaMa mentah, karena rona pipi (blush), garis hidung halus, dan tekstur cat air asli akan menjadi pudar dan me",
+      "code": "import cv2\nimport numpy as np\n\ndef inpaint_face_preserving_visible(rgb: np.ndarray, visible_skin: np.ndarray, inpaint_mask: np.ndarray, inpainter) -> np.ndarray:\n    med_skin = np.percentile(rgb[visible_skin], 62, axis=0).astype(np.uint8) if visible_skin.sum() >= 30 else np.array([250, 228, 215], dtype=np.uint8)\n    prep = np.where(visible_skin[..., None], rgb, med_skin)\n    completed = inpainter.inpaint(prep, inpaint_mask, dilate_px=2, max_side=768)\n    soft_m = cv2.GaussianBlur(inpaint_mask.astype(np.float32), (3, 3), 0.8)[..., None]\n    return np.clip(completed.astype(np.float32) * soft_m + rgb.astype(np.float32) * (1.0 - soft_m), 0, 255).astype(np.uint8)",
+      "relevance_score": 106.66
+    },
+    {
+      "kb_id": "img-porter-duff-underlap",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Porter-Duff Alpha Compositing Anti-Seam Underlap",
+      "note": "Jika dua layer bersebelahan dipotong saling lepas (disjoint) lalu keduanya diberi feather simetris (alpha = 0.5 pada garis batas), persamaan Porter-Duff Over menghasilkan kebocoran latar sebesar 25%:\n\n    alpha_out = alpha_top + alpha_bottom * (1 - alpha_top) = 0.5 + 0.5 * (1 - 0.5) = 0.75 < 1.0\n\nSolusi matematis standar industri Live2D dan animasi 2D cel: perluas (underlap bleed 2-3 px) masker layer yang berada di z-order lebih rendah ke arah bawah layer yang berada di atasnya (top layer), sehingga pada garis batas berlaku `alpha_bottom = 1.0` dan `alpha_out = alpha_top + 1.0 * (1 - alpha_top",
+      "code": "import cv2\nimport numpy as np\n\ndef apply_underlap_bleed(\n    lower_mask: np.ndarray,\n    occluder_mask: np.ndarray,\n    fg_bool: np.ndarray,\n    bleed_px: int = 2,\n) -> np.ndarray:\n    \"\"\"Perluas masker layer bawah (bleed_px) ke bawah layer atas agar Porter-Duff alpha_out = 1.0.\"\"\"\n    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (bleed_px * 2 + 1, bleed_px * 2 + 1))\n    dilated = cv2.dilate(lower_mask.astype(np.uint8) * 255, k) > 127\n    underlap = dilated & occluder_mask & fg_bool\n    return lower_mask | underlap",
+      "relevance_score": 105.24
+    },
+    {
+      "kb_id": "img-samhq-bf16-turing",
+      "source_origin": "authored-imaging",
+      "domain": "imaging_layering",
+      "lang": "python",
+      "title": "Inferensi SAM-HQ ViT-H Presisi BF16 pada GPU 4 GB VRAM",
+      "note": "Bobot `l2d_sam_iter2` dilatih dalam `bfloat16`. Konversi ke `torch.float16` memicu overflow aktivasi ViT-H yang menghancurkan 88% masker rambut. Menjalankan dalam `torch.bfloat16` memberikan akurasi 99,99% setara `float32` (25.537 vs 25.535 piksel) dengan waktu 2x lebih cepat (17,52 d vs 36,81 d) dan penggunaan VRAM aman di bawah 4 GB.\n\nJEBAKAN: Memakai `torch.float16` di GPU Turing (GTX 1650 Ti / 1660) menghasilkan NaN/saturasi tersembunyi di perhatian ViT-H tanpa menimbulkan exception Python, namun masker rambut menjadi bolong besar.",
+      "code": "import torch\n\ndef run_samhq_safe(model, img_tensor: torch.Tensor):\n    device = torch.device(\"cuda\" if torch.cuda.is_available() else \"cpu\")\n    dtype = torch.bfloat16 if device.type == \"cuda\" else torch.float32\n    model = model.to(device=device, dtype=dtype).eval()\n    with torch.inference_mode(), torch.autocast(device_type=device.type, dtype=dtype):\n        logits = model(img_tensor.to(device=device, dtype=dtype))\n    return logits.float().cpu()",
+      "relevance_score": 104.52
+    },
+    {
+      "kb_id": "b-ren-03",
+      "source_origin": "authored",
+      "domain": "blender_3d",
+      "lang": "python",
+      "title": "Render pass dan compositor",
+      "note": "JEBAKAN: node Glare punya nama tipe berbeda antar versi. `BLOOM` baru\nditambahkan di 4.4; sebelum itu `FOG_GLOW` yang paling mirip. Kode di atas\nmemeriksa enum yang tersedia dulu.\n\nPass `Depth`/`Z` bernilai **jarak dalam satuan Blender**, bukan 0-1. Menyimpannya\nke PNG 8-bit menghancurkan datanya. Pakai EXR 32-bit.\n\nCryptomatte adalah cara terbaik memisahkan objek untuk masking di pasca —\njauh lebih bersih daripada Object Index.\n\n---",
+      "code": "import bpy\n\n\ndef aktifkan_pass(**pass_dict):\n    \"\"\"aktifkan_pass(combined=True, z=True, normal=True, ao=True,\n                     cryptomatte_object=True)\"\"\"\n    vl = bpy.context.view_layer\n    peta = {\n        \"combined\": \"use_pass_combined\",\n        \"z\": \"use_pass_z\",\n        \"mist\": \"use_pass_mist\",\n        \"normal\": \"use_pass_normal\",\n        \"vector\": \"use_pass_vector\",\n        \"uv\": \"use_pass_uv\",\n        \"object_index\": \"use_pass_object_index\",\n        \"material_index\": \"use_pass_material_index\",\n        \"ao\": \"use_pass_ambient_occlusion\",\n        \"emit\": \"use_pass_emit\",\n        \"diffuse_color\": \"use_pass_diffuse_color\",\n        \"diffuse_direct\": \"use_pass_diffuse_direct\",\n        \"glossy_color\": \"use_pass_glossy_color\",\n        \"glossy_direct\": \"use_pass_glossy_direct\",\n    }\n    for k, v in pass_dict.items():\n        if k.startswith(\"cryptomatte_\"):\n            setattr(vl, f\"use_pass_cryptomatte_{k.split('_', 1)[1]}\", v)\n            vl.pass_cryptomatte_depth = 6\n        elif k in peta and hasattr(vl, peta[k]):\n            setattr(vl, peta[k], v)\n    return vl\n\n\ndef compositor_dasar(glow=True, kontras=True, vignette=False):\n    scene = bpy.context.scene\n    scene.use_nod\n# ... (trimmed)",
+      "relevance_score": 58.5
+    },
+    {
+      "kb_id": "b-uv-03",
+      "source_origin": "authored",
+      "domain": "blender_3d",
+      "lang": "python",
+      "title": "Membuat gambar dan menulis piksel dari kode",
+      "note": "JEBAKAN: `img.pixels` diurutkan **dari bawah ke atas** — baris pertama array\nadalah baris paling bawah gambar. Kalau hasil terbalik, `np.flipud(arr)`.\n\nGambar yang dibuat lewat `images.new()` bersifat *generated*, tidak punya file.\nSaat `.blend` disimpan-buka, isinya hilang kecuali Anda `img.pack()` atau\n`img.save()` ke disk lebih dulu.\n\n---",
+      "code": "import bpy\nimport numpy as np\n\n\ndef gambar_dari_array(nama, arr, float_buffer=False):\n    \"\"\"arr: numpy (tinggi, lebar, 4) RGBA rentang 0..1. Baris 0 = BAWAH.\"\"\"\n    tinggi, lebar = arr.shape[:2]\n    img = bpy.data.images.get(nama)\n    if img and (img.size[0] != lebar or img.size[1] != tinggi):\n        bpy.data.images.remove(img)\n        img = None\n    if img is None:\n        img = bpy.data.images.new(nama, width=lebar, height=tinggi,\n                                  alpha=True, float_buffer=float_buffer)\n\n    # foreach_set ~100x lebih cepat dari img.pixels[:] = list\n    img.pixels.foreach_set(arr.astype(np.float32).ravel())\n    img.update()\n    return img\n\n\ndef heatmap(nama, data2d, cmap=(\"#0d0887\", \"#cc4778\", \"#f0f921\")):\n    \"\"\"data2d: array 2D nilai skalar -> gambar heatmap RGBA.\"\"\"\n    d = np.asarray(data2d, dtype=np.float32)\n    d = (d - d.min()) / max(d.ptp(), 1e-9)\n\n    def hex2rgb(h):\n        h = h.lstrip(\"#\")\n        return np.array([int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)])\n\n    stops = np.array([hex2rgb(c) for c in cmap])\n    pos = np.linspace(0, 1, len(stops))\n\n    rgb = np.stack([np.interp(d, pos, stops[:, k]) for k in range(3)], axis=-1)\n    rgba = np.concate\n# ... (trimmed)",
+      "relevance_score": 45.5
+    },
+    {
+      "kb_id": "241eff8550ca",
+      "source_origin": "harvested",
+      "domain": "coding_general",
+      "lang": "python",
+      "title": "Semua 26 slide terbangun. Sekarang komposit collage aspect-true (crop mendekati nol)  (build_img.py)",
+      "note": "Semua 26 slide terbangun. Sekarang komposit collage aspect-true (crop mendekati nol) di Pillow.",
+      "code": "\"\"\"Komposit collage per slide: sel mengikuti rasio asli foto sehingga crop mendekati nol.\"\"\"\nimport os, json, itertools\nfrom PIL import Image, ImageOps, ImageDraw, ImageFilter\nimport pillow_heif; pillow_heif.register_heif_opener()\n\nSC = os.path.dirname(os.path.abspath(__file__))\nOUT = os.path.join(SC, \"img\"); os.makedirs(OUT, exist_ok=True)\nS = json.load(open(os.path.join(SC, \"plan.json\"), encoding=\"utf-8\"))\n\nSCALE = 2\nBOX = {\"V1\": (770, 502), \"V2\": (316, 678), \"V3\": (870, 560), \"V4\": (770, 514), \"V5\": (790, 545)}\nBG = {\"V1\": (255, 255, 255, 255), \"V2\": (255, 255, 255, 255), \"V4\": (255, 255, 255, 255),\n      \"V3\": (253, 251, 247, 255), \"V5\": (0, 0, 0, 0)}\nGAP = {\"V1\": 14, \"V2\": 14, \"V4\": 14, \"V3\": 8, \"V5\": 26}\nMAXCROP = 0.20          # batas crop yang masih boleh\n\n\ndef parts(n, maxrows):\n    \"\"\"semua pembagian berurutan jadi 1..maxrows baris\"\"\"\n    for r in range(1, min(maxrows, n) + 1):\n        for cuts in itertools.combinations(range(1, n), r - 1):\n            b = [0] + list(cuts) + [n]\n            yield [list(range(b[i], b[i + 1])) for i in range(r)]\n\n\ndef pack(ars, W, H, g, maxrows=3):\n    \"\"\"justified rows; kembalikan (boxes, skala) dengan deviasi terkecil\"\"\"\n    best = None\n# ... (trimmed)",
+      "relevance_score": 42.5
+    },
+    {
+      "kb_id": "3c82c696a122",
+      "source_origin": "harvested",
+      "domain": "coding_general",
+      "lang": "python",
+      "title": "Pattern coding_general (build_img.py)",
+      "note": "",
+      "code": "\"\"\"Komposit collage per slide. Sel mengikuti rasio asli foto; V5 kartu polaroid tanpa crop.\"\"\"\nimport os, json, math, itertools\nfrom PIL import Image, ImageOps, ImageDraw, ImageFilter\nimport pillow_heif; pillow_heif.register_heif_opener()\n\nSC = os.path.dirname(os.path.abspath(__file__))\nOUT = os.path.join(SC, \"img\"); os.makedirs(OUT, exist_ok=True)\nS = {s[\"id\"]: s for s in json.load(open(os.path.join(SC, \"plan.json\"), encoding=\"utf-8\"))}\nFIT = json.load(open(os.path.join(SC, \"fit.json\")))\n\nSCALE = 2\nBG = {\"V1\": (255, 255, 255, 255), \"V2\": (255, 255, 255, 255), \"V4\": (255, 255, 255, 255),\n      \"V3\": (253, 251, 247, 255), \"V5\": (0, 0, 0, 0)}\nGAP = {\"V1\": 14, \"V2\": 14, \"V3\": 8, \"V4\": 14, \"V5\": 0}\nANG = [-4.5, 3.2, -2.4, 4.2, -3.4]\n\n\ndef parts(n, maxrows):\n    for r in range(1, min(maxrows, n) + 1):\n        for cuts in itertools.combinations(range(1, n), r - 1):\n            b = [0] + list(cuts) + [n]\n            yield [list(range(b[i], b[i + 1])) for i in range(r)]\n\n\ndef pack(ars, W, H, g):\n    \"\"\"justified rows, dipilih yang paling dekat tinggi H\"\"\"\n    best = None\n    for rows in parts(len(ars), 1 if len(ars) == 1 else 3):\n        hs = [(W - (len(r) - 1) * g) / sum(ars[i] for i in r\n# ... (trimmed)",
+      "relevance_score": 40.5
+    },
+    {
+      "kb_id": "b-res-02",
+      "source_origin": "authored",
+      "domain": "blender_3d",
+      "lang": "python",
+      "title": "Motion graphic: judul 3D masuk per huruf",
+      "note": "JEBAKAN: `film_transparent=True` + PNG RGBA menghasilkan urutan gambar\nberalpha yang bisa langsung ditumpuk di Remotion atau editor video — jauh lebih\nfleksibel daripada merender latar sekalian.\n\n---",
+      "code": "\"\"\"blender -b -P judul.py -- --teks SYNESIS --out //hasil/judul_\"\"\"\nimport bpy, math, sys\n\n\ndef bersih():\n    for o in list(bpy.data.objects):\n        bpy.data.objects.remove(o, do_unlink=True)\n\n\ndef emisi(nama, warna, kuat=6.0):\n    m = bpy.data.materials.new(nama)\n    m.use_nodes = True\n    nt = m.node_tree; nt.nodes.clear()\n    out = nt.nodes.new(\"ShaderNodeOutputMaterial\")\n    e = nt.nodes.new(\"ShaderNodeEmission\")\n    e.inputs[\"Color\"].default_value = (*warna, 1.0)\n    e.inputs[\"Strength\"].default_value = kuat\n    nt.links.new(e.outputs[\"Emission\"], out.inputs[\"Surface\"])\n    return m\n\n\ndef huruf_3d(isi, ukuran=1.3, jarak=0.72, mat=None):\n    objek, x = [], 0.0\n    for i, ch in enumerate(isi):\n        if ch == \" \":\n            x += jarak * 0.6\n            continue\n        c = bpy.data.curves.new(f\"H{i}\", type=\"FONT\")\n        c.body = ch; c.size = ukuran; c.extrude = 0.08\n        c.bevel_depth = 0.012; c.align_x = \"CENTER\"; c.align_y = \"CENTER\"\n        o = bpy.data.objects.new(f\"H_{i}_{ch}\", c)\n        o.location = (x, 0, 0)\n        bpy.context.collection.objects.link(o)\n        if mat:\n            o.data.materials.append(mat)\n        objek.append(o); x += jarak\n    for o in ob\n# ... (trimmed)",
+      "relevance_score": 39.0
+    },
+    {
+      "kb_id": "b-ren-01",
+      "source_origin": "authored",
+      "domain": "blender_3d",
+      "lang": "python",
+      "title": "Setelan render lengkap",
+      "note": "JEBAKAN: `view_transform` bawaan berubah dari `Filmic` (3.x) ke `AgX` (4.0+).\nMenyetel `\"Filmic\"` di Blender 4.x melempar `TypeError: enum \"Filmic\" not found`\npada instalasi tanpa konfigurasi lama. Gunakan `try/except` atau periksa\n`bpy.app.version`.\n\n`view_transform='Standard'` mematikan tone mapping — warna jadi persis nilai\nyang Anda set. Wajib untuk render UI, tekstur, dan apa pun yang harus cocok\npersis dengan warna desain.\n\n---",
+      "code": "import bpy\n\n\ndef setel_render(lebar=1920, tinggi=1080, fps=30, engine=\"EEVEE\",\n                 samples=64, format_berkas=\"PNG\", path=\"//hasil/\",\n                 transparan=False, persen=100):\n    scene = bpy.context.scene\n    r = scene.render\n\n    r.resolution_x = lebar\n    r.resolution_y = tinggi\n    r.resolution_percentage = persen      # 50 untuk preview cepat\n    r.fps = fps\n    r.fps_base = 1.0\n    r.filepath = path\n    r.film_transparent = transparan\n\n    # --- engine ---\n    if engine.upper() == \"CYCLES\":\n        r.engine = \"CYCLES\"\n        c = scene.cycles\n        c.samples = samples\n        c.use_adaptive_sampling = True\n        c.adaptive_threshold = 0.01\n        c.use_denoising = True\n        c.denoiser = \"OPENIMAGEDENOISE\"\n        c.denoising_input_passes = \"RGB_ALBEDO_NORMAL\"\n        c.denoising_use_gpu = False       # hemat VRAM di kartu 4 GB\n        c.max_bounces = 8\n        c.diffuse_bounces = 3\n        c.glossy_bounces = 4\n        c.transmission_bounces = 8\n        c.transparent_max_bounces = 8\n        c.sample_clamp_indirect = 10.0    # tekan fireflies\n        c.use_auto_tile = True\n        c.tile_size = 1024\n    else:\n        # id engine EEVEE berubah di 4.2 ->\n# ... (trimmed)",
+      "relevance_score": 36.5
+    },
+    {
+      "kb_id": "b-mat-03",
+      "source_origin": "authored",
+      "domain": "blender_3d",
+      "lang": "python",
+      "title": "Material emisif untuk motion graphic",
+      "note": "JEBAKAN: kekuatan emisi di bawah 1.0 tidak akan memicu bloom karena\nambangnya biasanya 1.0. Untuk glow yang terlihat, pakai 5-20.\n\nDi Cycles, emisi kuat menimbulkan *fireflies* (titik terang acak). Naikkan\n`scene.cycles.sample_clamp_indirect = 10.0` untuk menekannya.\n\n---",
+      "code": "import bpy\n\n\ndef material_emisi(nama, warna=(1, 1, 1), kekuatan=5.0, transparan=False):\n    mat = bpy.data.materials.get(nama) or bpy.data.materials.new(nama)\n    mat.use_nodes = True\n    nt = mat.node_tree\n    nt.nodes.clear()\n\n    out = nt.nodes.new(\"ShaderNodeOutputMaterial\")\n    out.location = (400, 0)\n\n    emi = nt.nodes.new(\"ShaderNodeEmission\")\n    emi.location = (0, 0)\n    emi.inputs[\"Color\"].default_value = (*warna, 1.0)\n    emi.inputs[\"Strength\"].default_value = kekuatan\n\n    if transparan:\n        # Emisi + transparan: bercahaya tapi tembus pandang\n        tr = nt.nodes.new(\"ShaderNodeBsdfTransparent\")\n        tr.location = (0, -180)\n        mix = nt.nodes.new(\"ShaderNodeMixShader\")\n        mix.location = (200, 0)\n        mix.inputs[\"Fac\"].default_value = 0.5\n        nt.links.new(tr.outputs[\"BSDF\"], mix.inputs[1])\n        nt.links.new(emi.outputs[\"Emission\"], mix.inputs[2])\n        nt.links.new(mix.outputs[\"Shader\"], out.inputs[\"Surface\"])\n        mat.blend_method = \"BLEND\"\n    else:\n        nt.links.new(emi.outputs[\"Emission\"], out.inputs[\"Surface\"])\n\n    return mat\n\n\ndef aktifkan_bloom(intensitas=0.05, ambang=1.0):\n    \"\"\"Bloom bikin emisi terlihat benar-benar bercahay\n# ... (trimmed)",
+      "relevance_score": 34.0
+    },
+    {
+      "kb_id": "b-fon-07",
+      "source_origin": "authored",
+      "domain": "blender_3d",
+      "lang": "python",
+      "title": "Batas keras GTX 1650 Ti 4 GB",
+      "note": "Ini bukan teori. Angka di bawah adalah batas nyata kartu 4 GB dengan ~3.1 GB\nbebas, dan menentukan pilihan engine.\n\n**Panduan pemilihan engine di 4 GB:**\n\n| Kebutuhan | Engine | Alasan |\n|---|---|---|\n| Animasi, motion graphic, teks 3D | **EEVEE** | Real-time, VRAM ringan, 100x lebih cepat |\n| Still render produk, material kaca/logam | Cycles GPU, 128 sampel | Kualitas menuntut ray tracing |\n| Scene berat (>2 juta poligon) | Cycles **CPU** | GPU akan OOM; CPU lambat tapi selesai |\n| Diagram fisika, plot 3D | EEVEE | Tidak butuh realisme |\n\nJEBAKAN: kalau Cycles GPU melempar `CUDA error: out of",
+      "code": "import bpy\n\nscene = bpy.context.scene\nprefs = bpy.context.preferences.addons[\"cycles\"].preferences\n\n# 1. Deteksi perangkat yang tersedia\nprefs.compute_device_type = \"CUDA\"   # 1650 Ti = Turing tanpa RT core -> CUDA,\n                                     # bukan OPTIX (OPTIX butuh RTX untuk untung)\nprefs.get_devices()\nfor d in prefs.devices:\n    d.use = (d.type == \"CUDA\")\n    print(f\"{d.name} [{d.type}] aktif={d.use}\")\n\nscene.cycles.device = \"GPU\"\n\n# 2. Tekan pemakaian VRAM — tanpa ini, scene sedang pun langsung out of memory\nscene.cycles.use_auto_tile = True\nscene.cycles.tile_size = 1024          # turunkan ke 512 kalau masih OOM\nscene.cycles.texture_limit_render = \"2048\"   # paksa tekstur turun resolusi\nscene.cycles.use_persistent_data = False     # True memakan VRAM antar-frame\nscene.render.use_persistent_data = False\n\n# 3. Denoise di CPU, bukan GPU — hemat ~400 MB VRAM\nscene.cycles.use_denoising = True\nscene.cycles.denoiser = \"OPENIMAGEDENOISE\"\nscene.cycles.denoising_use_gpu = False\n\n# 4. Sampel adaptif: berhenti lebih awal di area yang sudah bersih\nscene.cycles.use_adaptive_sampling = True\nscene.cycles.adaptive_threshold = 0.01\nscene.cycles.samples = 128             # 128 + deno\n# ... (trimmed)",
+      "relevance_score": 33.0
+    },
+    {
+      "kb_id": "9cb4aa5d01e9",
+      "source_origin": "harvested",
+      "domain": "coding_general",
+      "lang": "bash",
+      "title": "Rebuild collages as wide grids",
+      "note": "Metrik pembanding saya tadi keliru. Sel grid 175–430 px jauh lebih besar dari kartu polaroid yang cuma ~130 px. Saya turunkan batas crop ke 12% lalu bangun kolasenya.",
+      "code": "cd \"C:/Users/SANDZH~1/AppData/Local/Temp/claude/s--Code-Main-Workflow-Graphic-Design/4f2d8191-af59-4a82-99d7-3647714aa315/scratchpad\" && sed -i 's/CROP_MAKS = 0.20/CROP_MAKS = 0.12/' regrid34.py && python regrid34.py | tail -16 && cat > build_regrid.py <<'EOF'\n\"\"\"Bangun ulang kolase slide W3/W4 yang dirombak jadi grid lebar.\"\"\"\nimport os, json, sys\nfrom PIL import Image\nimport pillow_heif; pillow_heif.register_heif_opener()\nsys.stdout.reconfigure(encoding='utf-8')\nfrom build_img import pack, cell, rounded, load\n\nSC = os.path.dirname(os.path.abspath(__file__))\nS = {s[\"id\"]: s for s in json.load(open(os.path.join(SC, \"plan.json\"), encoding=\"utf-8\"))}\nR = json.load(open(os.path.join(SC, \"regrid34.json\")))\nSCALE = 2\n\nfor f in R:\n    s = S[f[\"id\"]]\n    W, H = f[\"w\"] * SCALE, f[\"h\"] * SCALE\n    canvas = Image.new(\"RGBA\", (W, H), (255, 255, 255, 255))\n    ars = [p[\"ar\"] for p in s[\"photos\"]]\n    boxes = pack(ars, W, H, f[\"g\"] * SCALE)\n    worst = 0.0\n    for p, (x, y, cw, ch) in zip(s[\"photos\"], boxes):\n        im = load(p[\"file\"])\n        a, b = cw / ch, im.width / im.height\n        worst = max(worst, 1 - min(a / b, b / a))\n        canvas.alpha_composite(rounded(cell(im, cw, ch), 14), (x\n# ... (trimmed)",
+      "relevance_score": 32.5
+    },
+    {
+      "kb_id": "67517664fd9d",
+      "source_origin": "harvested",
+      "domain": "manim",
+      "lang": "python",
+      "title": "Slide gelap bermasalah: cuplikan Manim kurang redup dan judul asli Manim ikut terbawa (buat_pptx.py)",
+      "note": "Slide gelap bermasalah: cuplikan Manim kurang redup dan judul asli Manim ikut terbawa, bertabrakan dengan judul slide. Saya potong pita judulnya lalu redupkan lebih dalam.",
+      "code": "--- SEBELUM ---\ndef siapkan_still(nama, alpha=0.42):\n    \"\"\"Redupkan cuplikan Manim supaya judul bab terbaca di atasnya.\"\"\"\n    src = FIG / f\"still_{nama}.png\"\n    # alpha ikut ke nama berkas: slide judul dan penutup memakai peredupan\n    # yang berbeda dari pembatas bab, jadi cache tidak boleh tertukar.\n    dst = FIG / f\"dim_{nama}_{int(alpha * 100)}.png\"\n    if dst.exists():\n        return dst\n    im = Image.open(src).convert(\"RGB\")\n    gelap = Image.new(\"RGB\", im.size, (0x0E, 0x0E, 0x14))\n    Image.blend(gelap, im, alpha).save(dst)\n    return dst\n\n--- SESUDAH ---\ndef siapkan_still(nama, alpha=0.26):\n    \"\"\"Siapkan cuplikan Manim sebagai latar pembatas bab.\n\n    Dua hal dikerjakan di sini. Pertama, pita judul dan pita keterangan bawaan\n    Manim dipotong; kalau dibiarkan, judul di dalam gambar bersaing dengan judul\n    slide dan slide jadi terbaca punya dua headline. Kedua, sisanya diredupkan\n    kuat supaya berfungsi sebagai tekstur, bukan sebagai isi.\n    \"\"\"\n    src = FIG / f\"still_{nama}.png\"\n    dst = FIG / f\"dim_{nama}_{int(alpha * 100)}.png\"\n    if dst.exists():\n        return dst\n\n    im = Image.open(src).convert(\"RGB\")\n    w0, h0 = im.size\n    im = im.crop((0, int(h0 * 0\n# ... (trimmed)",
+      "relevance_score": 28.5
+    },
+    {
+      "kb_id": "e1e4caa5ff7f",
+      "source_origin": "harvested",
+      "domain": "video_ffmpeg",
+      "lang": "python",
+      "title": "Tidak ada librosa. Tulis deteksi ketukan sendiri pakai numpy+scipy (spectral flux + a (beat.py)",
+      "note": "Tidak ada librosa. Tulis deteksi ketukan sendiri pakai numpy+scipy (spectral flux + autokorelasi) — cukup 40 baris, tidak perlu pasang dependensi berat.",
+      "code": "# -*- coding: utf-8 -*-\n\"\"\"Deteksi BPM + kisi ketukan dari mp3. Spectral flux -> autokorelasi -> fase.\n\nTanpa librosa: cuma numpy + scipy + ffmpeg. Cukup untuk musik ber-beat tetap,\nyang memang jenis lagu yang dipakai di reel.\n\"\"\"\nimport subprocess, sys, os, json\nimport numpy as np\n\nFF = r\"C:\\Users\\Sandzh's Tab\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-7.1.1-full_build\\bin\\ffmpeg.exe\"\nSR = 22050\nHOP = 512\n\ndef load(path):\n    raw = subprocess.run(\n        [FF, \"-v\", \"error\", \"-i\", path, \"-ac\", \"1\", \"-ar\", str(SR), \"-f\", \"s16le\", \"-\"],\n        capture_output=True, check=True).stdout\n    return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0\n\ndef onset_env(y):\n    \"\"\"Spectral flux: jumlah kenaikan magnitudo antar frame.\"\"\"\n    n_fft = 2048\n    win = np.hanning(n_fft).astype(np.float32)\n    frames = 1 + (len(y) - n_fft) // HOP\n    S = np.empty((n_fft // 2 + 1, frames), dtype=np.float32)\n    for i in range(frames):\n        seg = y[i * HOP: i * HOP + n_fft] * win\n        S[:, i] = np.abs(np.fft.rfft(seg))\n    S = np.log1p(S * 10.0)                       # kompres dinamika\n    flux = np.diff(S, axis=1)\n    flux[flux <\n# ... (trimmed)",
+      "relevance_score": 26.5
+    },
+    {
+      "kb_id": "082fe2391218",
+      "source_origin": "harvested",
+      "domain": "docs_convert",
+      "lang": "bash",
+      "title": "Test LaTeX formula to transparent PNG pipeline",
+      "note": "Untuk deck matematika, rumus Unicode kalah jauh dari LaTeX. Saya uji dulu jalur render rumus.",
+      "code": "cd \"C:/Users/SANDZH~1/AppData/Local/Temp/claude/s--Code-Asdos/e4a723b7-763e-4e34-867b-648590296e80/scratchpad\" && mkdir -p rumus && cd rumus && cat > uji.tex <<'EOF'\n\\documentclass[preview,border=4pt,12pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{mathptmx}\n\\usepackage{amsmath}\n\\usepackage{xcolor}\n\\begin{document}\n\\color[HTML]{16161D}\n$\\displaystyle \\frac{dx}{dt}=\\lim_{\\Delta t\\to0}\\frac{x(t+\\Delta t)-x(t)}{\\Delta t}$\n\\end{document}\nEOF\npdflatex -interaction=nonstopmode -halt-on-error -enable-installer uji.tex 2>&1 | tail -3; python -c \"\nimport fitz\nd=fitz.open('uji.pdf'); p=d[0]\npix=p.get_pixmap(dpi=600, alpha=True)\npix.save('uji.png'); print('PNG', pix.width,'x',pix.height)\"",
+      "relevance_score": 23.5
+    },
+    {
+      "kb_id": "44d86230c46b",
+      "source_origin": "harvested",
+      "domain": "coding_general",
+      "lang": "python",
+      "title": "Crop sudah aman (tidak ada kepala terpotong). Dua bug tersisa: jarak kartu polaroid k (build_img.py)",
+      "note": "Crop sudah aman (tidak ada kepala terpotong). Dua bug tersisa: jarak kartu polaroid kacau/terpotong, dan Operasi Semut isinya 3 foto pose sama. Perbaiki keduanya.",
+      "code": "--- SEBELUM ---\n    for ri, r in enumerate(rows):\n        ph = int((rowH - 2 * B - LIP) * 0.88)\n        ims = [load(pics[i][\"file\"]) for i in r]\n        cards = [card(im, ph, ANG[i % len(ANG)], B, LIP) for im, i in zip(ims, r)]\n        tot = sum(c.size[0] for c in cards)\n        m = len(cards)\n        step = (W - cards[-1].size[0]) / (m - 1) if m > 1 else 0\n        y0 = ri * (rowH - OV)\n        for j, c in enumerate(cards):\n            x = int(step * j) if m > 1 else int((W - c.size[0]) / 2)\n            y = int(y0 + (rowH - c.size[1]) / 2 + (8 if j % 2 else -8))\n            canvas.alpha_composite(c, (max(0, min(x, W - c.size[0])), max(0, y)))\n\n--- SESUDAH ---\n    for ri, r in enumerate(rows):\n        ph = int((rowH - 2 * B - LIP) * 0.86)\n        ims = [load(pics[i][\"file\"]) for i in r]\n        cards = [card(im, ph, ANG[i % len(ANG)], B, LIP) for im, i in zip(ims, r)]\n        m = len(cards)\n        tot = sum(c.size[0] for c in cards)\n        # muat: sisa dibagi rata jadi jarak; kalau berlebih, kartu ditumpuk merata\n        if m == 1:\n            xs = [(W - cards[0].size[0]) / 2]\n        elif tot <= W:\n            gap = (W - tot) / (m + 1)\n            xs, x = [], gap\n            for\n# ... (trimmed)",
+      "relevance_score": 22.5
+    },
+    {
+      "kb_id": "9bc92abea569",
+      "source_origin": "harvested",
+      "domain": "docs_convert",
+      "lang": "bash",
+      "title": "Batch render all formulas to transparent PNG",
+      "note": "Rumus LaTeX transparan berhasil. Saya render seluruh rumus yang dibutuhkan.",
+      "code": "cd \"C:/Users/SANDZH~1/AppData/Local/Temp/claude/s--Code-Asdos/e4a723b7-763e-4e34-867b-648590296e80/scratchpad/rumus\" && python - <<'PY'\nimport subprocess, pathlib, fitz\n\nRUMUS = {\n \"fungsi\":     r\"x(t)=\\tfrac{1}{2}\\,g\\,t^{2}\\ ,\\qquad g\\approx 9{,}8\\ \\mathrm{m/s^{2}}\",\n \"kuosien\":    r\"v_{\\mathrm{rata\\text{-}rata}}=\\frac{\\Delta x}{\\Delta t}=\\frac{x(t+\\Delta t)-x(t)}{\\Delta t}\",\n \"buntu\":      r\"\\Delta t=0\\ \\Longrightarrow\\ \\frac{x(t)-x(t)}{0}=\\frac{0}{0}\",\n \"limitnum\":   r\"\\lim_{\\Delta t\\to 0}\\frac{\\Delta x}{\\Delta t}=19{,}6\\ \\mathrm{m/s}\",\n \"definisi\":   r\"\\frac{dx}{dt}=\\lim_{\\Delta t\\to 0}\\frac{x(t+\\Delta t)-x(t)}{\\Delta t}\",\n \"notasi\":     r\"\\frac{dx}{dt}\\qquad\\quad x'(t)\\qquad\\quad \\dot{x}(t)\",\n \"c1a\":        r\"\\Delta x=\\tfrac{1}{2}g(t+\\Delta t)^{2}-\\tfrac{1}{2}gt^{2}=\\tfrac{1}{2}g\\!\\left(2t\\,\\Delta t+\\Delta t^{2}\\right)\",\n \"c1b\":        r\"\\frac{\\Delta x}{\\Delta t}=\\tfrac{1}{2}g\\!\\left(2t+\\Delta t\\right)=gt+\\tfrac{1}{2}g\\,\\Delta t\",\n \"c1c\":        r\"\\frac{dx}{dt}=\\lim_{\\Delta t\\to 0}\\left(gt+\\tfrac{1}{2}g\\,\\Delta t\\right)=gt\",\n \"c2\":         r\"x(t)=x_{0}+v_{0}t+\\tfrac{1}{2}at^{2}\\ \\Longrightarrow\\ \\frac{dx}{dt}=v_{0}+at\",\n \"kinematika\": r\"v(t)=\\frac{dx}{dt}\\ ,\\qquad a(t)=\\frac{d\n# ... (trimmed)",
+      "relevance_score": 22.0
+    },
+    {
+      "kb_id": "71f55e655dec",
+      "source_origin": "harvested",
+      "domain": "manim",
+      "lang": "python",
+      "title": "Pembatas bab sudah benar. Dua slide bookend masih kebocoran teks rumus Manim di latar (buat_pptx.py)",
+      "note": "Pembatas bab sudah benar. Dua slide bookend masih kebocoran teks rumus Manim di latar. Saya tambahkan blur.",
+      "code": "--- SEBELUM ---\ndef siapkan_still(nama, alpha=0.26):\n\n--- SESUDAH ---\ndef siapkan_still(nama, alpha=0.26, blur=0):",
+      "relevance_score": 19.0
+    },
+    {
+      "kb_id": "eb46750066c9",
+      "source_origin": "harvested",
+      "domain": "docs_convert",
+      "lang": "python",
+      "title": "EXIF salah satu JPEG rusak, python-docx gagal parse. Bersihkan lewat Pillow dulu. (fill_logbook.py)",
+      "note": "EXIF salah satu JPEG rusak, python-docx gagal parse. Bersihkan lewat Pillow dulu.",
+      "code": "--- SEBELUM ---\ndef add_images(cell, paths, width=1.42):\n    for fn in paths:\n        full = fn if os.path.isabs(fn) else os.path.join(DOK, fn)\n        if not os.path.exists(full):\n            print('  ! hilang:', os.path.basename(full)); continue\n        p = cell.add_paragraph()\n        p.alignment = WD_ALIGN_PARAGRAPH.CENTER\n        p.add_run().add_picture(full, width=Inches(width))\n\n--- SESUDAH ---\nfrom PIL import Image, ImageOps\nCACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'imgcache')\nos.makedirs(CACHE, exist_ok=True)\n\ndef clean(src):\n    \"\"\"Buang EXIF rusak, betulkan orientasi, kecilkan. python-docx rewel soal EXIF.\"\"\"\n    out = os.path.join(CACHE, os.path.splitext(os.path.basename(src))[0] + '.png')\n    if os.path.exists(out):\n        return out\n    im = ImageOps.exif_transpose(Image.open(src)).convert('RGB')\n    im.thumbnail((1000, 1000), Image.LANCZOS)\n    im.save(out, 'PNG', optimize=True)\n    return out\n\ndef add_images(cell, paths, width=1.42):\n    for fn in paths:\n        full = fn if os.path.isabs(fn) else os.path.join(DOK, fn)\n        if not os.path.exists(full):\n            print('  ! hilang:', os.path.basename(full)); continue\n        p = cell.add\n# ... (trimmed)",
+      "relevance_score": 19.0
+    },
+    {
+      "kb_id": "4cde57f5fc9c",
+      "source_origin": "harvested",
+      "domain": "manim",
+      "lang": "bash",
+      "title": "Trim figure whitespace and extract manim stills",
+      "note": "DNA tersimpan. Sekarang Phase 3 — mulai dari mengekspor 7 gambar SVG ke PNG resolusi tinggi.",
+      "code": "cd \"C:/Users/SANDZH~1/AppData/Local/Temp/claude/s--Code-Asdos/e4a723b7-763e-4e34-867b-648590296e80/scratchpad\" && python - <<'PY'\nfrom PIL import Image, ImageChops\nimport pathlib\nfor p in sorted(pathlib.Path(\"fig\").glob(\"gambar*.png\")):\n    im = Image.open(p).convert(\"RGB\")\n    bg = Image.new(\"RGB\", im.size, (255,255,255))\n    diff = ImageChops.difference(im, bg)\n    bbox = diff.getbbox()\n    if bbox:\n        pad = 14\n        b = (max(bbox[0]-pad,0), max(bbox[1]-pad,0), min(bbox[2]+pad,im.width), min(bbox[3]+pad,im.height))\n        im.crop(b).save(p)\n        print(p.name, im.size, \"->\", (b[2]-b[0], b[3]-b[1]))\nPY\necho \"=== cuplikan Manim untuk pembatas bab ===\"\ncd \"s:/Code/Main Workflow/Video Editing/remotion/public/manim\" && for pair in \"SekanKeSinggung:9\" \"LimitNumerik:11\" \"RantaiTurunan:12\" \"LuasIntegral:17\"; do f=${pair%:*}; t=${pair#*:}; ffmpeg -y -ss $t -i $f.mp4 -frames:v 1 \"C:/Users/SANDZH~1/AppData/Local/Temp/claude/s--Code-Asdos/e4a723b7-763e-4e34-867b-648590296e80/scratchpad/fig/still_$f.png\" 2>/dev/null; done; ls -la \"C:/Users/SANDZH~1/AppData/Local/Temp/claude/s--Code-Asdos/e4a723b7-763e-4e34-867b-648590296e80/scratchpad/fig/still_\"*.png",
+      "relevance_score": 18.5
+    },
+    {
+      "kb_id": "6e1d4fb4c7a1",
+      "source_origin": "harvested",
+      "domain": "video_ffmpeg",
+      "lang": "python",
+      "title": "Hipotesis rumble saya **salah**, dan datanya jelas: energi di bawah 80 Hz hanya 1,14% (render2.py)",
+      "note": "Hipotesis rumble saya **salah**, dan datanya jelas: energi di bawah 80 Hz hanya 1,14% dan 0,36%. Highpass tidak akan banyak berpengaruh.\n\nTetapi data menunjukkan masalah lain yang lebih nyata:\n\n| Pita | D1979CEE (bubur) | DAFF1999 (crispy) |\n|---|---|---|\n| 300–1000 Hz | **60,96%** | 47,82% |\n| 1–4 kHz | **11,53%** | 32,49% |\n\nVideo bubur jauh lebih pekat. Pita 1–4 kHz — tempat konsonan hidup dan penentu kejelasan bicara — hanya membawa 11,5% energi, kurang dari sepertiga video satunya. Itu penyebab suaranya terdengar tertutup. EQ korektif per berkas jauh lebih tepat sasaran daripada highpass.",
+      "code": "\"\"\"Perbaiki kanal L yang drop, restorasi audio, lalu bangun ulang MP4 dengan BGM.\nVideo stream tetap disalin utuh. Berkas asli tidak disentuh.\n\"\"\"\nimport json, os, subprocess, sys\nimport numpy as np\n\nsys.argv = [sys.argv[0]]          # cegah render.py membaca argv kita\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport render as R\n\nR.DUCK_MAX_DB = -14.0             # varian seimbang, yang sudah disetujui\n\nROOT = R.ROOT\nWORK = R.WORK\nSR = R.SR\n\n# EQ korektif per berkas, dari pengukuran distribusi energi pita\nCHAIN = {\n    \"copy_D1979CEE-39C7-4794-B027-249C76A6BBE8\": (\n        \"adeclip=threshold=10:burst=2,\"\n        \"highpass=f=70:poles=2,\"\n        \"afftdn=nr=10:nf=-40:tn=1,\"\n        \"equalizer=f=420:t=q:w=1.0:g=-3.5,\"      # kurangi kepekatan\n        \"equalizer=f=3000:t=q:w=1.1:g=4.5,\"      # angkat konsonan\n        \"equalizer=f=6500:t=q:w=1.5:g=1.5,\"      # sedikit kejernihan\n        \"deesser=i=0.35,\"\n        \"acompressor=threshold=-18dB:ratio=2.5:attack=15:release=250:makeup=2\"\n    ),\n    \"copy_DAFF1999-04DD-4BD2-AD54-C9FF0AB91D68\": (\n        \"adeclip=threshold=10:burst=2,\"\n        \"highpass=f=70:poles=2,\"\n        \"afftdn=nr=9:nf=-40:tn=1,\"\n        \"equalizer=f=\n# ... (trimmed)",
+      "relevance_score": 18.5
+    },
+    {
+      "kb_id": "dc016b9f7ab3",
+      "source_origin": "harvested",
+      "domain": "video_ffmpeg",
+      "lang": "bash",
+      "title": "Check available ffmpeg audio restoration filters",
+      "note": "",
+      "code": "ffmpeg -hide_banner -filters 2>/dev/null | grep -iE \"afftdn|adeclip|arnndn|anlmdn|adeclick|speechnorm|deesser|acompressor|highpass|firequalizer|afftfilt\"",
+      "relevance_score": 18.0
+    },
+    {
+      "kb_id": "6d8fe93236ef",
+      "source_origin": "harvested",
+      "domain": "manim",
+      "lang": "bash",
+      "title": "Probe available video tooling",
+      "note": "",
+      "code": "for c in ffmpeg ffprobe node npx python blender magick; do p=$(command -v $c 2>/dev/null); if [ -n \"$p\" ]; then v=$($c -version 2>&1 | head -1 || $c --version 2>&1 | head -1); echo \"OK   $c : ${v:0:70}\"; else echo \"TIDAK $c\"; fi; done; echo \"--- paket python ---\"; python -c \"\nimport importlib\nfor m in ('moviepy','cv2','manim','numpy','PIL','whisper','faster_whisper','scenedetect'):\n    try:\n        importlib.import_module(m); print('  OK   ', m)\n    except Exception: print('  tidak ', m)\n\" 2>/dev/null",
+      "relevance_score": 16.5
+    },
+    {
+      "kb_id": "f21686d136ab",
+      "source_origin": "harvested",
+      "domain": "coding_general",
+      "lang": "bash",
+      "title": "Check whether PowerPoint is installed for rendering",
+      "note": "Deck jadi, 26 slide. Sekarang saya verifikasi tampilannya.",
+      "code": "powershell -NoProfile -Command \"try { \\$k = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\POWERPNT.EXE' -ErrorAction Stop; Write-Output \\\"PowerPoint: \\$(\\$k.'(default)')\\\" } catch { Write-Output 'PowerPoint tidak terdaftar' }\"; ls \"/c/Program Files/Microsoft Office/root/Office16/POWERPNT.EXE\" 2>/dev/null && echo \"POWERPNT ADA\"",
+      "relevance_score": 16.0
+    }
+  ]
+}

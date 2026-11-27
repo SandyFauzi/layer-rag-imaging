@@ -1,0 +1,32 @@
+# Rahasia dan konfigurasi lokal
+.env
+.env.*
+!.env.example
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Cache Python dan tools
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.ua/
+.DS_Store
+Thumbs.db
+
+# Indeks LanceDB lokal (dibuat ulang oleh 1_index_rag.py)
+/token/
+*.lance
+
+# Skrip pembangkit dan file hasil AI (gambar mentah, PDF dokumen 8)
+/_artefak/
+
+*.log
+*.tmp
