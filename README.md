@@ -3,16 +3,9 @@
 Sandy Fauzi Amrulloh – 140310240054
 S1 Fisika FMIPA Universitas Padjadjaran, mata kuliah Machine Learning
 
-Tugas ini saya kerjakan sekalian sebagai bagian dari plugin After Effects yang sedang saya buat, yaitu SYNESIS Parts Studio, yang memisahkan ilustrasi anime menjadi layer (rambut, wajah, mata, badan) supaya bisa dianimasikan seperti Live2D. LLM diberi pengetahuan dari paper dan aturan layering lewat RAG, lalu jawabannya dibandingkan dengan LLM yang sama tanpa RAG.
+Saya sedang membuat SYNESIS Parts Studio, plugin After Effects yang memisahkan ilustrasi anime menjadi layer (rambut, wajah, mata, badan) supaya bisa dianimasikan seperti Live2D. Di plugin itu ada LLM yang menentukan cara memotong layer, sehingga LLM tersebut perlu tahu aturan layering yang benar. Repo ini berisi bagian RAG-nya, yang untuk sementara dibuat sebagai modul Python dan belum terpasang di plugin.
 
-## Instruksi tugas
-
-1. 8 dokumen tentang pemisahan layer citra anime digabung menjadi satu PDF, yaitu `data/Kompendium_Pengolahan_Citra_Layering_Anime.pdf` (157 halaman).
-2. Struktur skrip mengikuti repo `Modul-6-LLM+Agno`.
-3. API key Groq disimpan di `.env` (tidak ikut repo), contoh isinya ada di `.env.example`.
-4. Perbandingan tanpa dan dengan RAG dijalankan pada model yang sama, yaitu `qwen/qwen3.8-27b` (Groq), juga `qwen3.5:9b-iq3` (lokal) sebagai pembanding.
-5. Hasilnya dicatat dengan format tabel template di `Laporan_Tugas_6_RAG_Sandy_Fauzi_Amrulloh_140310240054.pdf`.
-6. Repo ini dikumpulkan juga dalam bentuk ZIP.
+Pengetahuannya berasal dari 8 dokumen, yaitu paper tentang pemisahan layer citra anime dan catatan hasil audit serta eksperimen saya sendiri, yang digabung menjadi `data/Kompendium_Pengolahan_Citra_Layering_Anime.pdf` (157 halaman). Jawaban LLM dengan RAG lalu dibandingkan dengan LLM yang sama tanpa RAG, yaitu `qwen/qwen3.8-27b` lewat Groq dan `qwen3.5:9b-iq3` yang berjalan lokal lewat Ollama.
 
 ## Isi folder
 
@@ -25,6 +18,7 @@ Tugas ini saya kerjakan sekalian sebagai bagian dari plugin After Effects yang s
 | `rag_engine.py` | Mesin RAG yang dipakai keempat skrip di atas |
 | `data/` | PDF kompendium dan catatan teknis tambahan |
 | `hasil/` | Hasil evaluasi (JSON) dan gambar |
+| `Laporan_Tugas_6_RAG_...pdf` | Tabel perbandingan jawaban tanpa dan dengan RAG untuk kedua model |
 
 Folder `_artefak/` berisi skrip pendukung (penggabung PDF, uji masking, pembuat laporan) dan tidak ikut repo.
 
